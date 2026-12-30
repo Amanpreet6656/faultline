@@ -19,6 +19,7 @@ import {
   generateVitestRepro,
   loadArtifact,
   minimizeTrace,
+  remapSequenceBindings,
   writeArtifact,
   writeVitestRepro,
 } from '../src/index.js';
@@ -143,6 +144,25 @@ describe('ddmin pure algorithm', () => {
     });
     expect(minimized).toEqual([7, 31, 58]);
     expect(probesExecuted).toBeGreaterThan(0);
+  });
+
+  it('rejects candidate subsequences with dangling producer bindings', () => {
+    const consumer: RequestStep = {
+      id: 2,
+      endpointId: 'get:/orders/{id}',
+      endpointKey: 'GET /orders/{id}',
+      method: 'GET',
+      pathTemplate: '/orders/{id}',
+      pathParams: {
+        id: { kind: 'binding', stepIndex: 0, source: 'body', path: 'id' },
+      },
+      query: {},
+      headers: {},
+      expectedStatuses: [200],
+      concurrency: 1,
+      mutationTags: ['happy'],
+    };
+    expect(remapSequenceBindings([{ originalIndex: 1, step: consumer }])).toBeNull();
   });
 });
 

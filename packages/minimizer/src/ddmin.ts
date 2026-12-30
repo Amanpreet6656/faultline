@@ -282,16 +282,18 @@ export async function minimizeTrace(
     step,
   }));
 
-  const hasConcurrency = trace.steps.some((s) => s.concurrency > 1);
-  const attempts = hasConcurrency ? Math.max(1, options.raceRetries ?? 2) : 1;
+  const raceAttempts = Math.max(1, options.raceRetries ?? 2);
+  let httpProbesExecuted = 0;
 
   const probe = async (candidateIndexed: IndexedStep[]): Promise<boolean> => {
     const remapped = remapSequenceBindings(candidateIndexed);
     if (!remapped) {
-      // Skip subsets that drop a producer referenced by a retained consumer.
+      // Skip subsets that drop a producer referenced by a retained consumer without issuing HTTP probes.
       return false;
     }
 
+    const attempts = remapped.some((s) => s.concurrency > 1) ? raceAttempts : 1;
+    httpProbesExecuted++;
     for (let attempt = 0; attempt < attempts; attempt++) {
       await options.beforeProbe?.();
       const res = await executeSequence(remapped, graph, targetUrl, {
@@ -305,11 +307,12 @@ export async function minimizeTrace(
     return false;
   };
 
-  const { minimized: minIndexed, probesExecuted } = await ddmin(indexed, probe, {
+  const { minimized: minIndexed } = await ddmin(indexed, probe, {
     onProgress: (info) => {
       options.onTelemetry?.({
         type: 'minimize_progress',
         ...info,
+        probesExecuted: httpProbesExecuted,
         timestampMs: Date.now(),
       });
     },
@@ -321,7 +324,8 @@ export async function minimizeTrace(
   // Re-run the minimized sequence to capture clean final exchanges and failure payload.
   let finalExchanges: HttpExchange[] = [];
   let finalFailure: FailureFinding = trace.failure;
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  const finalAttempts = minimizedSteps.some((s) => s.concurrency > 1) ? raceAttempts : 1;
+  for (let attempt = 0; attempt < finalAttempts; attempt++) {
     await options.beforeProbe?.();
     const res = await executeSequence(minimizedSteps, graph, targetUrl, {
       timeoutMs: options.timeoutMs,
@@ -343,7 +347,7 @@ export async function minimizeTrace(
     originalStepCount: trace.steps.length,
     minimizedStepCount: minimizedSteps.length,
     minimizationMs,
-    probesExecuted,
+    probesExecuted: httpProbesExecuted,
     failure: finalFailure,
     steps: minimizedSteps,
     rawExchanges: trace.exchanges,
