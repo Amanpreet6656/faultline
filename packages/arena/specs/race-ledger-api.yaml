@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: Race Ledger Wallet API
+  version: 1.0.0
+  description: Wallet ledger API with an async TOCTOU balance race condition.
+servers:
+  - url: http://127.0.0.1:0
+paths:
+  /wallets:
+    post:
+      operationId: createWallet
+      summary: Create a wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner]
+              properties:
+                owner:
+                  type: string
+                  minLength: 1
+                initialBalance:
+                  type: integer
+                  minimum: 50
+                  maximum: 100
+      responses:
+        '201':
+          description: Wallet created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        '400':
+          description: Invalid request
+  /wallets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getWallet
+      summary: Read wallet balance
+      responses:
+        '200':
+          description: Wallet found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        '404':
+          description: Wallet not found
+  /wallets/{id}/credit:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: creditWallet
+      summary: Credit wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+      responses:
+        '200':
+          description: Wallet credited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        '400':
+          description: Invalid amount
+        '404':
+          description: Wallet not found
+  /wallets/{id}/debit:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: debitWallet
+      summary: Debit wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: integer
+                  minimum: 40
+                  maximum: 100
+      responses:
+        '200':
+          description: Wallet debited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        '400':
+          description: Invalid amount
+        '404':
+          description: Wallet not found
+        '409':
+          description: Insufficient funds
+components:
+  schemas:
+    Wallet:
+      type: object
+      required: [id, owner, balance]
+      properties:
+        id:
+          type: string
+        owner:
+          type: string
+        balance:
+          type: integer
+          minimum: 0

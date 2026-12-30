@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: Boundary Parser Document API
+  version: 1.0.0
+  description: Document API vulnerable to deep JSON nesting and extreme numeric boundaries.
+servers:
+  - url: http://127.0.0.1:0
+paths:
+  /documents:
+    post:
+      operationId: createDocument
+      summary: Create a document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                score:
+                  type: integer
+                  minimum: -1000
+                  maximum: 1000
+                metadata:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '201':
+          description: Document created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          description: Invalid document
+  /documents/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getDocument
+      summary: Fetch a document
+      responses:
+        '200':
+          description: Document found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '404':
+          description: Document not found
+    patch:
+      operationId: updateDocument
+      summary: Update a document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                score:
+                  type: integer
+                metadata:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Document updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          description: Invalid input
+        '404':
+          description: Document not found
+    delete:
+      operationId: deleteDocument
+      summary: Delete a document
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          description: Document not found
+components:
+  schemas:
+    Document:
+      type: object
+      required: [id, title, score, metadata]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        score:
+          type: integer
+        metadata:
+          type: object
+          additionalProperties: true
