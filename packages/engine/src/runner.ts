@@ -283,6 +283,22 @@ export function evaluateExchanges(
     }
 
     if (endpoint && ex.status >= 200 && ex.status < 400) {
+      if (
+        typeof ex.responseBody === 'object' &&
+        ex.responseBody !== null &&
+        (ex.responseBody as { __invalidJson?: boolean }).__invalidJson === true
+      ) {
+        return {
+          kind: 'schema_violation',
+          endpointKey,
+          status: ex.status,
+          message: `Malformed JSON response on ${endpointKey} (${ex.status})`,
+          details: { rawBody: ex.rawBody.slice(0, 500) },
+          stepIndex,
+          exchangeIndex,
+        };
+      }
+
       const respSpec =
         endpoint.responses[String(ex.status)] ??
         endpoint.responses[`${String(ex.status)[0]}XX`] ??
@@ -529,6 +545,7 @@ export async function runStatefulSession(
     const elapsedMs = Math.max(1, performance.now() - runStartPerf);
     const rps = Number(((exchanges.length / elapsedMs) * 1000).toFixed(2));
 
+    let stepHadError = false;
     for (const ex of stepExchanges) {
       latencies.push(ex.durationMs);
       const signature = buildCoverageSignature(ep.key, ex.status, ex.responseBody);
@@ -545,6 +562,7 @@ export async function runStatefulSession(
       }
       if (ex.status >= 500 || ex.status === 0) {
         errorCount++;
+        stepHadError = true;
       }
 
       const lat = computeLatencyStats(latencies);
@@ -578,7 +596,9 @@ export async function runStatefulSession(
     );
 
     if (stepFailure) {
-      errorCount++;
+      if (!stepHadError) {
+        errorCount++;
+      }
       if (!failure) {
         failure = stepFailure;
         options.onTelemetry?.({

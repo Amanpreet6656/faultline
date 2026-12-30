@@ -1,5 +1,8 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { Xoshiro256StarStar, type EndpointSpec } from '@faultline/core';
+import { buildDependencyGraph, parseOpenApiString } from '@faultline/graph';
 import {
   LocalhostGuardError,
   assertLocalhostUrl,
@@ -7,6 +10,9 @@ import {
   mutateRequestBody,
   validateSchema,
   executeStep,
+  evaluateExchanges,
+  buildResolvedUrl,
+  runStatefulSession,
 } from '../src/index.js';
 
 describe('localhost guard', () => {
@@ -126,5 +132,145 @@ describe('schema validator and coverage-guided mutator', () => {
     const seq1 = Array.from({ length: 20 }, () => mutateRequestBody(schema, r1));
     const seq2 = Array.from({ length: 20 }, () => mutateRequestBody(schema, r2));
     expect(seq1).toEqual(seq2);
+  });
+});
+
+describe('engine edge-case regressions', () => {
+  it('flags malformed JSON responses as schema_violation even without response schema', () => {
+    const ep: EndpointSpec = {
+      id: 'get:/broken',
+      key: 'GET /broken',
+      method: 'GET',
+      path: '/broken',
+      tags: [],
+      parameters: [],
+      requestBodyRequired: false,
+      responses: { '200': { statusCode: '200' } },
+    };
+    const finding = evaluateExchanges(
+      [
+        {
+          stepId: 1,
+          stepIndex: 0,
+          method: 'GET',
+          pathTemplate: '/broken',
+          url: 'http://127.0.0.1:1/broken',
+          requestHeaders: {},
+          status: 200,
+          responseHeaders: { 'content-type': 'application/json' },
+          responseBody: { __invalidJson: true, raw: '{broken' },
+          rawBody: '{broken',
+          durationMs: 1,
+          timestampMs: Date.now(),
+        },
+      ],
+      [],
+      ep,
+      0,
+      0,
+    );
+    expect(finding?.kind).toBe('schema_violation');
+    expect(finding?.message).toMatch(/Malformed JSON/);
+  });
+
+  it('handles server timeouts cleanly and does not double-count errorCount', async () => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/slow') {
+        setTimeout(() => {
+          if (!res.writableEnded) {
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.end('{"ok":true}');
+          }
+        }, 250);
+        return;
+      }
+      res.writeHead(500, { 'content-type': 'application/json' });
+      res.end('{"error":"boom"}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const { port } = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      const timeoutEx = await executeStep(
+        {
+          id: 1,
+          endpointId: 'get:/slow',
+          endpointKey: 'GET /slow',
+          method: 'GET',
+          pathTemplate: '/slow',
+          pathParams: {},
+          query: {},
+          headers: {},
+          expectedStatuses: [200],
+          concurrency: 1,
+          mutationTags: ['happy'],
+        },
+        0,
+        [],
+        { baseUrl, timeoutMs: 40 },
+      );
+      expect(timeoutEx[0]?.status).toBe(0);
+      expect(timeoutEx[0]?.error).toBeTruthy();
+
+      const graph = buildDependencyGraph(
+        parseOpenApiString(`
+openapi: 3.1.0
+info: { title: ErrTest, version: 1.0.0 }
+paths:
+  /boom:
+    get:
+      responses:
+        '200': { description: ok }
+`),
+      );
+      const res = await runStatefulSession(graph, {
+        seed: 1n,
+        targetUrl: baseUrl,
+        specPath: 'inline.yaml',
+        maxSteps: 3,
+        stopOnFirstFailure: true,
+      });
+      expect(res.failure?.kind).toBe('http_5xx');
+      expect(res.stats.errorCount).toBe(1);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('handles unresolvable binding refs with fallback and empty OpenAPI specs gracefully', async () => {
+    const url = buildResolvedUrl(
+      'http://127.0.0.1:4000',
+      {
+        id: 1,
+        endpointId: 'get:/orders/{id}',
+        endpointKey: 'GET /orders/{id}',
+        method: 'GET',
+        pathTemplate: '/orders/{id}',
+        pathParams: {
+          id: { kind: 'binding', stepIndex: 99, source: 'body', path: 'id', fallback: 'fb_1' },
+        },
+        query: {},
+        headers: {},
+        expectedStatuses: [200],
+        concurrency: 1,
+        mutationTags: ['happy'],
+      },
+      new Map(),
+    );
+    expect(url).toBe('http://127.0.0.1:4000/orders/fb_1');
+
+    const emptyGraph = buildDependencyGraph(
+      parseOpenApiString('openapi: 3.1.0\ninfo:\n  title: Empty\n  version: 1.0.0\npaths: {}'),
+    );
+    const res = await runStatefulSession(emptyGraph, {
+      seed: 1n,
+      targetUrl: 'http://127.0.0.1:4000',
+      specPath: 'empty.yaml',
+      maxSteps: 10,
+    });
+    expect(res.stats.totalSteps).toBe(0);
+    expect(res.stats.errorCount).toBe(0);
+    expect(res.failure).toBeUndefined();
   });
 });
