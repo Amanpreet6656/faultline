@@ -42,6 +42,15 @@ importers:
 
   packages/core: {}
 
+  packages/engine:
+    dependencies:
+      '@faultline/core':
+        specifier: workspace:*
+        version: link:../core
+      '@faultline/graph':
+        specifier: workspace:*
+        version: link:../graph
+
   packages/graph:
     dependencies:
       '@faultline/core':
@@ -50,6 +59,22 @@ importers:
       yaml:
         specifier: ^2.7.0
         version: 2.9.1
+
+  packages/minimizer:
+    dependencies:
+      '@faultline/core':
+        specifier: workspace:*
+        version: link:../core
+      '@faultline/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@faultline/graph':
+        specifier: workspace:*
+        version: link:../graph
+    devDependencies:
+      '@faultline/arena':
+        specifier: workspace:*
+        version: link:../arena
 
 packages:
 
