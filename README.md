@@ -1,5 +1,7 @@
 # Faultline
 
+[![CI](https://github.com/Amanpreet6656/faultline/actions/workflows/ci.yml/badge.svg)](https://github.com/Amanpreet6656/faultline/actions/workflows/ci.yml)
+
 Deterministic, zero-config stateful API property-testing engine and automated crash minimizer built in TypeScript (`Node.js >= 20`, pnpm workspaces).
 
 Faultline ingests a local OpenAPI 3.x spec, infers a Producer-Consumer Dependency Graph across endpoints, executes seeded stateful request sequences strictly against loopback addresses (`localhost`, `127.0.0.1`, `::1`), detects HTTP 5xx failures, schema contract violations, malformed JSON responses, and invariant errors, and applies Andreas Zeller's Delta Debugging (`ddmin`) algorithm to shrink failure traces into minimal `.faultline.json` replays and standalone Vitest regression tests.
@@ -145,3 +147,7 @@ const STEPS = [
 ```
 
 The exported file includes its own loopback-only guard, dynamic `BindingRef` resolver, and `Promise.all` concurrent request runner with zero Faultline package imports. See [ARCHITECTURE.md](./ARCHITECTURE.md) for algorithm details and module contracts.
+
+## License
+
+MIT — see [LICENSE](./LICENSE) for details.
