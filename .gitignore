@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+.faultline-out/
+*.faultline.json
+*.repro.test.ts
+.env
+.env.local
