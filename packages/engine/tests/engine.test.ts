@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { Xoshiro256StarStar, type EndpointSpec } from '@faultline/core';
+import {
+  LocalhostGuardError,
+  assertLocalhostUrl,
+  CorpusScheduler,
+  mutateRequestBody,
+  validateSchema,
+  executeStep,
+} from '../src/index.js';
+
+describe('localhost guard', () => {
+  it('permits localhost, 127.0.0.1, and ::1 loopback URLs', () => {
+    expect(assertLocalhostUrl('http://localhost:3000/orders').hostname).toBe('localhost');
+    expect(assertLocalhostUrl('http://127.0.0.1:4123/wallets').hostname).toBe('127.0.0.1');
+    expect(assertLocalhostUrl('https://[::1]:8443/docs').hostname).toBe('[::1]');
+  });
+
+  it('blocks external domains, non-loopback IPs, alternate IP encodings, credentials, and bad schemes', () => {
+    const blocked = [
+      'https://example.com/api',
+      'http://localhost.evil.com:3000/api',
+      'http://127.0.0.2:3000/api',
+      'http://0.0.0.0:3000/api',
+      'http://192.168.1.10/api',
+      'http://0x7f000001:3000/api',
+      'http://2130706433:3000/api',
+      'http://user:pass@localhost:3000/api',
+      'file:///etc/passwd',
+      'ftp://127.0.0.1:21/file',
+    ];
+    for (const url of blocked) {
+      expect(() => assertLocalhostUrl(url)).toThrow(LocalhostGuardError);
+    }
+  });
+
+  it('rejects non-loopback URLs inside executeStep without sending network traffic', async () => {
+    await expect(
+      executeStep(
+        {
+          id: 1,
+          endpointId: 'get:/items',
+          endpointKey: 'GET /items',
+          method: 'GET',
+          pathTemplate: '/items',
+          pathParams: {},
+          query: {},
+          headers: {},
+          expectedStatuses: [200],
+          concurrency: 1,
+          mutationTags: ['happy'],
+        },
+        0,
+        [],
+        { baseUrl: 'https://example.com' },
+      ),
+    ).rejects.toThrow(LocalhostGuardError);
+  });
+});
+
+describe('schema validator and coverage-guided mutator', () => {
+  it('detects negative balance contract violation and missing required keys', () => {
+    const walletSchema = {
+      type: 'object',
+      required: ['id', 'balance'],
+      properties: {
+        id: { type: 'string' },
+        balance: { type: 'integer', minimum: 0 },
+      },
+    };
+    expect(validateSchema({ id: 'w1', balance: 10 }, walletSchema).valid).toBe(true);
+    const neg = validateSchema({ id: 'w1', balance: -20 }, walletSchema);
+    expect(neg.valid).toBe(false);
+    expect(neg.errors[0]).toMatch(/minimum 0/);
+
+    const missing = validateSchema({ id: 'w1' }, walletSchema);
+    expect(missing.valid).toBe(false);
+    expect(missing.errors[0]).toMatch(/required property "balance"/);
+  });
+
+  it('evolves corpus priority weight deterministically when new response shapes appear', () => {
+    const endpoints: EndpointSpec[] = [
+      {
+        id: 'get:/a',
+        key: 'GET /a',
+        method: 'GET',
+        path: '/a',
+        tags: [],
+        parameters: [],
+        requestBodyRequired: false,
+        responses: {},
+      },
+      {
+        id: 'get:/b',
+        key: 'GET /b',
+        method: 'GET',
+        path: '/b',
+        tags: [],
+        parameters: [],
+        requestBodyRequired: false,
+        responses: {},
+      },
+    ];
+    const scheduler = new CorpusScheduler(endpoints);
+    const initialA = scheduler.getWeight('get:/a');
+    expect(scheduler.recordOutcome('get:/a', 'GET /a|200|aaa', 200)).toBe(true);
+    expect(scheduler.getWeight('get:/a')).toBeGreaterThan(initialA);
+    expect(scheduler.recordOutcome('get:/a', 'GET /a|200|aaa', 200)).toBe(false);
+    expect(scheduler.uniqueSignatureCount).toBe(1);
+    expect(scheduler.recordOutcome('get:/a', 'GET /a|500|bbb', 500)).toBe(true);
+    expect(scheduler.uniqueSignatureCount).toBe(2);
+  });
+
+  it('mutates payloads deterministically for identical seeds', () => {
+    const schema = {
+      type: 'object',
+      required: ['title'],
+      properties: {
+        title: { type: 'string' },
+        score: { type: 'integer', minimum: -10, maximum: 10 },
+        metadata: { type: 'object', additionalProperties: true },
+      },
+    };
+    const r1 = new Xoshiro256StarStar(12345n);
+    const r2 = new Xoshiro256StarStar(12345n);
+    const seq1 = Array.from({ length: 20 }, () => mutateRequestBody(schema, r1));
+    const seq2 = Array.from({ length: 20 }, () => mutateRequestBody(schema, r2));
+    expect(seq1).toEqual(seq2);
+  });
+});
