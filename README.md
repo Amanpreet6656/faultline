@@ -47,6 +47,8 @@ node packages/cli/dist/bin.js ui --port 4177 --artifact .faultline-out/state-lea
 
 ## Real Arena Benchmarks
 
+![Faultline daily arena benchmark showing ddmin crash minimization](benchmarks/arena_summary.svg)
+
 Captured directly from running Faultline across 5 fixed seeds (`42`, `7`, `13`, `99`, `2026`) against all three local Express targets (`maxSteps=300`, `stopOnFirstFailure=true`, `raceRetries=3`, Windows Node.js `v26.15.1`):
 
 | Target | Seed | Result | Failure | Steps Run | Reqs | Sigs | Req/s | p50 / p95 / p99 (ms) | Minimized | Min Time (ms) | HTTP Probes |
