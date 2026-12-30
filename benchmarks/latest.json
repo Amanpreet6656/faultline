@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-30",
+  "nodeVersion": "v26.15.1",
+  "seeds": [
+    "20261230",
+    "20261247",
+    "20261327"
+  ],
+  "summary": {
+    "totalRuns": 9,
+    "bugsDiscovered": 8,
+    "avgRequestsPerSec": 1117.91,
+    "maxMinimizedSteps": 4,
+    "totalDdminProbes": 313
+  },
+  "runs": [
+    {
+      "target": "state-leak-api",
+      "seed": "20261230",
+      "found": false,
+      "failureKind": null,
+      "endpoint": null,
+      "stepsRun": 300,
+      "totalRequests": 333,
+      "uniqueSignatures": 15,
+      "requestsPerSec": 1052.47,
+      "latencyMs": {
+        "p50": 0.63,
+        "p95": 1.71,
+        "p99": 3.52
+      },
+      "minimizedSteps": null,
+      "minimizationMs": null,
+      "probesExecuted": null
+    },
+    {
+      "target": "state-leak-api",
+      "seed": "20261247",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "POST /orders/{id}/refund",
+      "stepsRun": 20,
+      "totalRequests": 21,
+      "uniqueSignatures": 9,
+      "requestsPerSec": 1361.41,
+      "latencyMs": {
+        "p50": 0.55,
+        "p95": 0.99,
+        "p99": 1.8
+      },
+      "minimizedSteps": 4,
+      "minimizationMs": 149.77,
+      "probesExecuted": 39
+    },
+    {
+      "target": "state-leak-api",
+      "seed": "20261327",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "POST /orders/{id}/refund",
+      "stepsRun": 94,
+      "totalRequests": 106,
+      "uniqueSignatures": 16,
+      "requestsPerSec": 2297.22,
+      "latencyMs": {
+        "p50": 0.37,
+        "p95": 0.65,
+        "p99": 0.94
+      },
+      "minimizedSteps": 4,
+      "minimizationMs": 1012.07,
+      "probesExecuted": 153
+    },
+    {
+      "target": "race-ledger-api",
+      "seed": "20261230",
+      "found": true,
+      "failureKind": "schema_violation",
+      "endpoint": "POST /wallets/{id}/debit",
+      "stepsRun": 18,
+      "totalRequests": 19,
+      "uniqueSignatures": 6,
+      "requestsPerSec": 203.26,
+      "latencyMs": {
+        "p50": 0.69,
+        "p95": 27.24,
+        "p99": 27.24
+      },
+      "minimizedSteps": 2,
+      "minimizationMs": 1026.9,
+      "probesExecuted": 63
+    },
+    {
+      "target": "race-ledger-api",
+      "seed": "20261247",
+      "found": true,
+      "failureKind": "schema_violation",
+      "endpoint": "POST /wallets/{id}/debit",
+      "stepsRun": 27,
+      "totalRequests": 31,
+      "uniqueSignatures": 7,
+      "requestsPerSec": 246.88,
+      "latencyMs": {
+        "p50": 0.53,
+        "p95": 29.53,
+        "p99": 29.57
+      },
+      "minimizedSteps": 2,
+      "minimizationMs": 653.65,
+      "probesExecuted": 12
+    },
+    {
+      "target": "race-ledger-api",
+      "seed": "20261327",
+      "found": true,
+      "failureKind": "schema_violation",
+      "endpoint": "POST /wallets/{id}/debit",
+      "stepsRun": 12,
+      "totalRequests": 15,
+      "uniqueSignatures": 5,
+      "requestsPerSec": 243.12,
+      "latencyMs": {
+        "p50": 0.61,
+        "p95": 30.36,
+        "p99": 30.36
+      },
+      "minimizedSteps": 2,
+      "minimizationMs": 265.76,
+      "probesExecuted": 21
+    },
+    {
+      "target": "boundary-parser-api",
+      "seed": "20261230",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "POST /documents",
+      "stepsRun": 4,
+      "totalRequests": 4,
+      "uniqueSignatures": 4,
+      "requestsPerSec": 607.77,
+      "latencyMs": {
+        "p50": 0.62,
+        "p95": 3.21,
+        "p99": 3.21
+      },
+      "minimizedSteps": 1,
+      "minimizationMs": 3.25,
+      "probesExecuted": 5
+    },
+    {
+      "target": "boundary-parser-api",
+      "seed": "20261247",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "PATCH /documents/{id}",
+      "stepsRun": 3,
+      "totalRequests": 3,
+      "uniqueSignatures": 3,
+      "requestsPerSec": 1792.97,
+      "latencyMs": {
+        "p50": 0.47,
+        "p95": 0.48,
+        "p99": 0.48
+      },
+      "minimizedSteps": 2,
+      "minimizationMs": 4.3,
+      "probesExecuted": 6
+    },
+    {
+      "target": "boundary-parser-api",
+      "seed": "20261327",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "POST /documents",
+      "stepsRun": 8,
+      "totalRequests": 8,
+      "uniqueSignatures": 5,
+      "requestsPerSec": 2256.06,
+      "latencyMs": {
+        "p50": 0.34,
+        "p95": 0.47,
+        "p99": 0.47
+      },
+      "minimizedSteps": 1,
+      "minimizationMs": 13.56,
+      "probesExecuted": 14
+    }
+  ]
+}

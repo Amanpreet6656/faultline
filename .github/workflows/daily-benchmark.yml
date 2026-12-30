@@ -1,0 +1,52 @@
+name: Daily Arena Benchmark
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and run tests
+        run: |
+          pnpm -r --sort build
+          pnpm -r typecheck
+          pnpm -r test
+
+      - name: Run daily deterministic arena benchmark
+        run: node scripts/daily-benchmark.mjs
+
+      - name: Commit and push updated benchmark report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add benchmarks/latest.json benchmarks/HISTORY.md
+          if git diff --cached --quiet; then
+            echo "No benchmark changes to commit."
+            exit 0
+          fi
+          DATE_UTC="$(date -u +%Y-%m-%d)"
+          git commit -m "chore(bench): update daily arena benchmark (${DATE_UTC})"
+          git push origin main
