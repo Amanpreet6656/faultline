@@ -209,9 +209,18 @@ export async function startTelemetryServer(options: {
     }
 
     // Serve static assets from built console dist with strict path traversal prevention.
-    const safeRel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(urlPath);
+    } catch {
+      res.writeHead(400, { 'content-type': 'text/plain' });
+      res.end('Bad Request');
+      return;
+    }
+    const safeRel = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
     const candidate = path.resolve(distDir, safeRel);
-    if (!candidate.startsWith(distDir + path.sep) && candidate !== path.join(distDir, 'index.html')) {
+    const isInsideDist = candidate.startsWith(distDir + path.sep);
+    if (!isInsideDist || decodedPath.includes('\0')) {
       res.writeHead(403, { 'content-type': 'text/plain' });
       res.end('Forbidden');
       return;

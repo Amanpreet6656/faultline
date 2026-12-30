@@ -26,6 +26,24 @@ function hasFlag(args: string[], name: string): boolean {
   return args.includes(name);
 }
 
+function parsePositiveInt(raw: string | undefined, defaultValue: number, flag: string): number {
+  if (raw === undefined) return defaultValue;
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num <= 0) {
+    throw new Error(`Invalid ${flag} value "${raw}": expected a positive integer`);
+  }
+  return num;
+}
+
+function parsePort(raw: string | undefined, defaultValue: number, flag: string): number {
+  if (raw === undefined) return defaultValue;
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num < 0 || num > 65535) {
+    throw new Error(`Invalid ${flag} value "${raw}": expected an integer port in 0..65535`);
+  }
+  return num;
+}
+
 function usage(): string {
   return [
     'Faultline - Deterministic stateful API QA & ddmin crash minimizer',
@@ -68,12 +86,12 @@ export async function runCli(argv: string[]): Promise<CliResult> {
 
       assertLocalhostUrl(targetUrl);
       const seed = getFlag(rest, '--seed') ?? '42';
-      const maxSteps = Number(getFlag(rest, '--steps') ?? '200');
-      const timeoutMs = Number(getFlag(rest, '--timeout') ?? '5000');
+      const maxSteps = parsePositiveInt(getFlag(rest, '--steps'), 200, '--steps');
+      const timeoutMs = parsePositiveInt(getFlag(rest, '--timeout'), 5000, '--timeout');
       const outDir = path.resolve(getFlag(rest, '--out') ?? '.faultline-out');
       const noMinimize = hasFlag(rest, '--no-minimize');
       const enableUi = hasFlag(rest, '--ui');
-      const uiPort = Number(getFlag(rest, '--ui-port') ?? '4177');
+      const uiPort = parsePort(getFlag(rest, '--ui-port'), 4177, '--ui-port');
 
       let telemetry: TelemetryServerHandle | undefined;
       if (enableUi) {
@@ -162,7 +180,7 @@ export async function runCli(argv: string[]): Promise<CliResult> {
     }
 
     if (cmd === 'ui') {
-      const port = Number(getFlag(rest, '--port') ?? '4177');
+      const port = parsePort(getFlag(rest, '--port'), 4177, '--port');
       const artifactPath = getFlag(rest, '--artifact');
       const telemetry = await startTelemetryServer({ port });
       if (artifactPath) {

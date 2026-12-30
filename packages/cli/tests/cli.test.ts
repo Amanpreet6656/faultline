@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -77,8 +78,58 @@ describe('CLI and telemetry server', () => {
       expect(indexRes.status).toBe(200);
       const html = await indexRes.text();
       expect(html).toContain('Faultline Telemetry Console');
+
+      const traversalStatus = await new Promise<number>((resolve, reject) => {
+        const req = http.get(
+          { hostname: '127.0.0.1', port: ui.port, path: '/%2e%2e/package.json' },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          },
+        );
+        req.on('error', reject);
+      });
+      expect(traversalStatus).toBe(403);
+
+      const malformedStatus = await new Promise<number>((resolve, reject) => {
+        const req = http.get(
+          { hostname: '127.0.0.1', port: ui.port, path: '/%E0%A4%A' },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          },
+        );
+        req.on('error', reject);
+      });
+      expect(malformedStatus).toBe(400);
     } finally {
       await ui.close();
     }
+  });
+
+  it('rejects invalid numeric CLI flags instead of silently running 0 steps', async () => {
+    const badSteps = await runCli([
+      'run',
+      '--spec',
+      'spec.yaml',
+      '--target',
+      'http://127.0.0.1:4000',
+      '--steps',
+      'abc',
+    ]);
+    expect(badSteps.exitCode).toBe(1);
+    expect(badSteps.stderr.join('\n')).toContain('Invalid --steps');
+
+    const badTimeout = await runCli([
+      'run',
+      '--spec',
+      'spec.yaml',
+      '--target',
+      'http://127.0.0.1:4000',
+      '--timeout',
+      '-5',
+    ]);
+    expect(badTimeout.exitCode).toBe(1);
+    expect(badTimeout.stderr.join('\n')).toContain('Invalid --timeout');
   });
 });
