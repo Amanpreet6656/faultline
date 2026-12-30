@@ -1,6 +1,6 @@
 {
   "date": "2026-12-30",
-  "nodeVersion": "v26.15.1",
+  "nodeVersion": "v22.24.0",
   "seeds": [
     "20261230",
     "20261247",
@@ -9,7 +9,7 @@
   "summary": {
     "totalRuns": 9,
     "bugsDiscovered": 8,
-    "avgRequestsPerSec": 1117.91,
+    "avgRequestsPerSec": 924.76,
     "maxMinimizedSteps": 4,
     "totalDdminProbes": 313
   },
@@ -23,11 +23,11 @@
       "stepsRun": 300,
       "totalRequests": 333,
       "uniqueSignatures": 15,
-      "requestsPerSec": 1052.47,
+      "requestsPerSec": 867.48,
       "latencyMs": {
-        "p50": 0.63,
-        "p95": 1.71,
-        "p99": 3.52
+        "p50": 0.8,
+        "p95": 1.98,
+        "p99": 5.16
       },
       "minimizedSteps": null,
       "minimizationMs": null,
@@ -42,14 +42,14 @@
       "stepsRun": 20,
       "totalRequests": 21,
       "uniqueSignatures": 9,
-      "requestsPerSec": 1361.41,
+      "requestsPerSec": 1204.37,
       "latencyMs": {
-        "p50": 0.55,
-        "p95": 0.99,
-        "p99": 1.8
+        "p50": 0.64,
+        "p95": 1.22,
+        "p99": 1.28
       },
       "minimizedSteps": 4,
-      "minimizationMs": 149.77,
+      "minimizationMs": 215.24,
       "probesExecuted": 39
     },
     {
@@ -61,14 +61,14 @@
       "stepsRun": 94,
       "totalRequests": 106,
       "uniqueSignatures": 16,
-      "requestsPerSec": 2297.22,
+      "requestsPerSec": 1374.68,
       "latencyMs": {
-        "p50": 0.37,
-        "p95": 0.65,
-        "p99": 0.94
+        "p50": 0.64,
+        "p95": 0.85,
+        "p99": 1.16
       },
       "minimizedSteps": 4,
-      "minimizationMs": 1012.07,
+      "minimizationMs": 1869.13,
       "probesExecuted": 153
     },
     {
@@ -80,14 +80,14 @@
       "stepsRun": 18,
       "totalRequests": 19,
       "uniqueSignatures": 6,
-      "requestsPerSec": 203.26,
+      "requestsPerSec": 293.05,
       "latencyMs": {
-        "p50": 0.69,
-        "p95": 27.24,
-        "p99": 27.24
+        "p50": 0.63,
+        "p95": 17.02,
+        "p99": 17.02
       },
       "minimizedSteps": 2,
-      "minimizationMs": 1026.9,
+      "minimizationMs": 649.09,
       "probesExecuted": 63
     },
     {
@@ -99,14 +99,14 @@
       "stepsRun": 27,
       "totalRequests": 31,
       "uniqueSignatures": 7,
-      "requestsPerSec": 246.88,
+      "requestsPerSec": 374.71,
       "latencyMs": {
-        "p50": 0.53,
-        "p95": 29.53,
-        "p99": 29.57
+        "p50": 0.59,
+        "p95": 16.25,
+        "p99": 16.64
       },
       "minimizedSteps": 2,
-      "minimizationMs": 653.65,
+      "minimizationMs": 422.3,
       "probesExecuted": 12
     },
     {
@@ -118,14 +118,14 @@
       "stepsRun": 12,
       "totalRequests": 15,
       "uniqueSignatures": 5,
-      "requestsPerSec": 243.12,
+      "requestsPerSec": 377.57,
       "latencyMs": {
-        "p50": 0.61,
-        "p95": 30.36,
-        "p99": 30.36
+        "p50": 0.74,
+        "p95": 16.13,
+        "p99": 16.13
       },
       "minimizedSteps": 2,
-      "minimizationMs": 265.76,
+      "minimizationMs": 203.36,
       "probesExecuted": 21
     },
     {
@@ -137,14 +137,14 @@
       "stepsRun": 4,
       "totalRequests": 4,
       "uniqueSignatures": 4,
-      "requestsPerSec": 607.77,
+      "requestsPerSec": 848.08,
       "latencyMs": {
-        "p50": 0.62,
-        "p95": 3.21,
-        "p99": 3.21
+        "p50": 0.66,
+        "p95": 1.54,
+        "p99": 1.54
       },
       "minimizedSteps": 1,
-      "minimizationMs": 3.25,
+      "minimizationMs": 7.85,
       "probesExecuted": 5
     },
     {
@@ -156,14 +156,14 @@
       "stepsRun": 3,
       "totalRequests": 3,
       "uniqueSignatures": 3,
-      "requestsPerSec": 1792.97,
+      "requestsPerSec": 1379.56,
       "latencyMs": {
-        "p50": 0.47,
-        "p95": 0.48,
-        "p99": 0.48
+        "p50": 0.56,
+        "p95": 0.68,
+        "p99": 0.68
       },
       "minimizedSteps": 2,
-      "minimizationMs": 4.3,
+      "minimizationMs": 6.5,
       "probesExecuted": 6
     },
     {
@@ -175,14 +175,14 @@
       "stepsRun": 8,
       "totalRequests": 8,
       "uniqueSignatures": 5,
-      "requestsPerSec": 2256.06,
+      "requestsPerSec": 1603.38,
       "latencyMs": {
-        "p50": 0.34,
-        "p95": 0.47,
-        "p99": 0.47
+        "p50": 0.5,
+        "p95": 0.64,
+        "p99": 0.64
       },
       "minimizedSteps": 1,
-      "minimizationMs": 13.56,
+      "minimizationMs": 18.74,
       "probesExecuted": 14
     }
   ]
