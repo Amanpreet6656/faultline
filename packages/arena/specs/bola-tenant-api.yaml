@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: BOLA Tenant Notes API
+  version: 1.0.0
+  description: Multi-tenant Notes API for Faultline cross-principal authorization contract testing.
+servers:
+  - url: http://127.0.0.1:0
+paths:
+  /notes:
+    post:
+      operationId: createNote
+      summary: Create a private note for the authenticated principal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                body:
+                  type: string
+      responses:
+        '201':
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          description: Invalid input
+        '401':
+          description: Unauthorized
+  /notes/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getNote
+      summary: Fetch a private note by ID
+      responses:
+        '200':
+          description: Note found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+    delete:
+      operationId: deleteNote
+      summary: Delete a private note owned by the authenticated principal
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+components:
+  schemas:
+    Note:
+      type: object
+      required: [id, ownerId, title, body]
+      properties:
+        id:
+          type: string
+        ownerId:
+          type: string
+        title:
+          type: string
+        body:
+          type: string

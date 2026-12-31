@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOLA_TEST_TOKENS,
+  startBolaTenantApi,
   startBoundaryParserApi,
   startRaceLedgerApi,
   startStateLeakApi,
@@ -89,6 +91,44 @@ describe('arena smoke tests', () => {
 
       const del = await fetch(`${server.url}/documents/${doc.id}`, { method: 'DELETE' });
       expect(del.status).toBe(204);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('bola-tenant-api requires auth and enforces ownership on DELETE', async () => {
+    const server = await startBolaTenantApi();
+    try {
+      const unauth = await fetch(`${server.url}/notes`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'secret' }),
+      });
+      expect(unauth.status).toBe(401);
+
+      const created = await fetch(`${server.url}/notes`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: BOLA_TEST_TOKENS.principalA,
+        },
+        body: JSON.stringify({ title: 'alice-private', body: 'hidden' }),
+      });
+      expect(created.status).toBe(201);
+      const note = (await created.json()) as { id: string; ownerId: string };
+      expect(note.ownerId).toBe('alice');
+
+      const bobDelete = await fetch(`${server.url}/notes/${note.id}`, {
+        method: 'DELETE',
+        headers: { authorization: BOLA_TEST_TOKENS.principalB },
+      });
+      expect(bobDelete.status).toBe(403);
+
+      const aliceDelete = await fetch(`${server.url}/notes/${note.id}`, {
+        method: 'DELETE',
+        headers: { authorization: BOLA_TEST_TOKENS.principalA },
+      });
+      expect(aliceDelete.status).toBe(204);
     } finally {
       await server.close();
     }

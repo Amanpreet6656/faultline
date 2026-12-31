@@ -114,7 +114,8 @@ export type MutationTag =
   | 'deep-nest'
   | 'wrong-type'
   | 'lifecycle-ooo'
-  | 'concurrent-dup';
+  | 'concurrent-dup'
+  | 'cross-principal';
 
 export interface BindingRef {
   kind: 'binding';
@@ -147,6 +148,8 @@ export interface RequestStep {
   /** Number of identical requests fired concurrently (1 for normal sequential step). */
   concurrency: number;
   mutationTags: MutationTag[];
+  /** Optional principal label when executing multi-principal authorization checks. */
+  principal?: 'A' | 'B';
 }
 
 export interface HttpExchange {
@@ -166,12 +169,14 @@ export interface HttpExchange {
   error?: string;
   concurrentGroupId?: number;
   concurrentIndex?: number;
+  principal?: 'A' | 'B';
 }
 
 export type FailureKind =
   | 'http_5xx'
   | 'schema_violation'
   | 'invariant_violation'
+  | 'authz_violation'
   | 'network_error';
 
 export interface FailureFinding {

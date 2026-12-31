@@ -2,7 +2,11 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Express, Request, Response, NextFunction } from 'express';
 
-export type ArenaTargetName = 'state-leak-api' | 'race-ledger-api' | 'boundary-parser-api';
+export type ArenaTargetName =
+  | 'state-leak-api'
+  | 'race-ledger-api'
+  | 'boundary-parser-api'
+  | 'bola-tenant-api';
 
 export interface ArenaServerHandle {
   name: ArenaTargetName;
