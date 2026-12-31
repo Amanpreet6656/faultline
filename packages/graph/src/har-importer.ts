@@ -40,8 +40,42 @@ interface HarEntry {
 const STATIC_EXT_RE = /\.(?:js|mjs|cjs|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|map)$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INT_RE = /^\d+$/;
-const PREFIXED_ID_RE = /^[a-z]{2,8}_[a-z0-9]{1,24}$/i;
+const PREFIXED_ID_RE = /^[a-z]{2,10}[_-][a-z0-9]{1,32}$/i;
 const OPAQUE_TOKEN_RE = /^(?=.*\d)(?=.*[a-zA-Z])[a-zA-Z0-9_-]{10,}$|^[0-9a-f]{12,}$/i;
+
+const SENSITIVE_PARAM_KEYS = new Set([
+  'token',
+  'access_token',
+  'accesstoken',
+  'refresh_token',
+  'refreshtoken',
+  'id_token',
+  'idtoken',
+  'api_key',
+  'apikey',
+  'secret',
+  'client_secret',
+  'clientsecret',
+  'password',
+  'passwd',
+  'session',
+  'session_id',
+  'sessionid',
+  'auth',
+  'authorization',
+  'signature',
+  'sig',
+  'jwt',
+  'bearer',
+  'cookie',
+]);
+
+function isSensitiveKey(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (SENSITIVE_PARAM_KEYS.has(lower)) return true;
+  const compact = lower.replace(/[_-]/g, '');
+  return SENSITIVE_PARAM_KEYS.has(compact);
+}
 
 const SUPPORTED_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'head']);
 
@@ -136,6 +170,8 @@ function inferSchema(value: unknown, depth = 0): SchemaObject {
     const properties: Record<string, SchemaObject> = {};
     const required: string[] = [];
     for (const key of Object.keys(rec).sort()) {
+      // Omit sensitive credential/token keys from inferred schemas so secrets never enter specs.
+      if (isSensitiveKey(key)) continue;
       properties[key] = inferSchema(rec[key], depth + 1);
       required.push(key);
     }
@@ -290,12 +326,13 @@ export function importHarToOpenApi(
       ? entry.request.queryString
       : [];
     for (const q of queryPairs) {
-      if (!q?.name) continue;
+      if (!q?.name || isSensitiveKey(q.name)) continue;
       if (!bucket.queryParams.has(q.name)) {
         bucket.queryParams.set(q.name, { type: 'string' });
       }
     }
     for (const [key] of parsedUrl.searchParams.entries()) {
+      if (isSensitiveKey(key)) continue;
       if (!bucket.queryParams.has(key)) {
         bucket.queryParams.set(key, { type: 'string' });
       }

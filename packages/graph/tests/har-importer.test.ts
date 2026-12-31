@@ -116,4 +116,89 @@ describe('HAR-to-OpenAPI 3.1 importer', () => {
   it('rejects malformed HAR objects missing log.entries', () => {
     expect(() => importHarToOpenApi({ notHar: true })).toThrow(/log\.entries/);
   });
+
+  it('redacts sensitive query params and body keys and templatizes underscore/hyphen prefixed IDs', () => {
+    const har = {
+      log: {
+        version: '1.2',
+        entries: [
+          {
+            request: {
+              method: 'POST',
+              url: 'http://127.0.0.1:4000/auth/login?token=qtok123&api_key=sk-live&page=1',
+              queryString: [
+                { name: 'token', value: 'qtok123' },
+                { name: 'api_key', value: 'sk-live' },
+                { name: 'page', value: '1' },
+              ],
+              postData: {
+                mimeType: 'application/json',
+                text: JSON.stringify({
+                  email: 'alice@local.test',
+                  password: 'hunter2-secret-password',
+                  accessToken: 'acc-secret-1',
+                  refreshToken: 'ref-secret-2',
+                }),
+              },
+            },
+            response: {
+              status: 200,
+              content: {
+                mimeType: 'application/json',
+                text: JSON.stringify({
+                  userId: 'usr_abc123',
+                  accessToken: 'resp-acc-token',
+                  refreshToken: 'resp-ref-token',
+                }),
+              },
+            },
+          },
+          {
+            request: {
+              method: 'GET',
+              url: 'http://127.0.0.1:4000/orders/ord_abc123',
+            },
+            response: { status: 200, content: { mimeType: 'application/json', text: '{"id":"ord_abc123"}' } },
+          },
+          {
+            request: {
+              method: 'GET',
+              url: 'http://127.0.0.1:4000/invoices/inv-9f8e7d',
+            },
+            response: { status: 200, content: { mimeType: 'application/json', text: '{"id":"inv-9f8e7d"}' } },
+          },
+        ],
+      },
+    };
+
+    const yaml = importHarToOpenApiYaml(har);
+    // Neither secret values nor sensitive query/body key names should leak.
+    for (const secret of [
+      'qtok123',
+      'sk-live',
+      'hunter2-secret-password',
+      'acc-secret-1',
+      'ref-secret-2',
+      'resp-acc-token',
+      'resp-ref-token',
+      'api_key',
+      'accessToken',
+      'refreshToken',
+      'password',
+    ]) {
+      expect(yaml).not.toContain(secret);
+    }
+
+    const summary = parseOpenApiString(yaml);
+    const loginOp = summary.endpoints.find((e) => e.key === 'POST /auth/login');
+    expect(loginOp?.parameters.map((p) => p.name)).toEqual(['page']);
+    expect(Object.keys(loginOp?.requestBodySchema?.properties ?? {})).toEqual(['email']);
+    expect(Object.keys(loginOp?.responses['200']?.schema?.properties ?? {})).toEqual(['userId']);
+
+    expect(summary.endpoints.map((e) => e.key).sort()).toEqual([
+      'GET /invoices/{id}',
+      'GET /orders/{id}',
+      'POST /auth/login',
+    ]);
+  });
 });
