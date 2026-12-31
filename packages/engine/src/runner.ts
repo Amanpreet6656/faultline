@@ -35,6 +35,22 @@ export interface ExecuteStepOptions {
 export interface AuthPrincipalConfig {
   principalA: Record<string, string>;
   principalB: Record<string, string>;
+  /** Path templates or prefix globs (e.g. `/posts/{id}`, `/public/*`) excluded from cross-principal 2xx checks. */
+  publicPaths?: readonly string[];
+}
+
+export function isPublicPath(pathTemplate: string, publicPaths: readonly string[] | undefined): boolean {
+  if (!publicPaths || publicPaths.length === 0) return false;
+  for (const rawPattern of publicPaths) {
+    const pattern = rawPattern.trim();
+    if (pattern.length === 0) continue;
+    if (pattern === pathTemplate) return true;
+    if (pattern.endsWith('*')) {
+      const prefix = pattern.slice(0, -1);
+      if (pathTemplate.startsWith(prefix)) return true;
+    }
+  }
+  return false;
 }
 
 export interface RunSessionOptions {
@@ -261,6 +277,7 @@ export function evaluateExchanges(
   stepIndex: number,
   startExchangeIdx: number,
   invariants: readonly InvariantCheck[] = [],
+  publicPaths: readonly string[] = [],
 ): FailureFinding | undefined {
   for (let i = 0; i < exchanges.length; i++) {
     const ex = exchanges[i]!;
@@ -290,7 +307,12 @@ export function evaluateExchanges(
       };
     }
 
-    if (ex.principal === 'B' && ex.status >= 200 && ex.status < 300) {
+    if (
+      ex.principal === 'B' &&
+      ex.status >= 200 &&
+      ex.status < 300 &&
+      !isPublicPath(ex.pathTemplate, publicPaths)
+    ) {
       return {
         kind: 'authz_violation',
         endpointKey,
@@ -459,6 +481,7 @@ export async function runStatefulSession(
     const hasLiveBinding = bindings.some((b) => (producerPool.get(b.producerId)?.length ?? 0) > 0);
     const wantsCrossPrincipal =
       options.authPrincipals !== undefined &&
+      !isPublicPath(ep.path, options.authPrincipals.publicPaths) &&
       hasLiveBinding &&
       ep.parameters.some((p) => p.in === 'path') &&
       rng.nextBool(0.5);
@@ -594,8 +617,28 @@ export async function runStatefulSession(
       const signature = buildCoverageSignature(ep.key, ex.status, ex.responseBody);
       const isNewCoverage = scheduler.recordOutcome(ep.id, signature, ex.status);
 
+      // Evict deleted resources from producerPool (whether deleted by A or a vulnerable B DELETE)
+      // to prevent noisy stale-ID 404 cascades in subsequent steps.
+      if (step.method === 'DELETE' && ex.status >= 200 && ex.status < 300) {
+        const deletedStepIndices = new Set<number>();
+        for (const val of Object.values(step.pathParams)) {
+          if (isBindingRef(val)) {
+            deletedStepIndices.add(val.stepIndex);
+          }
+        }
+        if (deletedStepIndices.size > 0) {
+          for (const [prodId, entries] of producerPool.entries()) {
+            const filtered = entries.filter((entry) => !deletedStepIndices.has(entry.stepIndex));
+            if (filtered.length !== entries.length) {
+              producerPool.set(prodId, filtered);
+            }
+          }
+        }
+      }
+
       if (
         ex.principal !== 'B' &&
+        step.method !== 'DELETE' &&
         ex.status >= 200 &&
         ex.status < 300 &&
         ex.responseBody &&
@@ -642,6 +685,7 @@ export async function runStatefulSession(
       stepIndex,
       startExchangeIdx,
       options.invariants,
+      options.authPrincipals?.publicPaths,
     );
 
     if (stepFailure) {

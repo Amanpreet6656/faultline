@@ -63,7 +63,7 @@ function usage(): string {
     'Faultline - Deterministic stateful API QA & ddmin crash minimizer',
     '',
     'Commands:',
-    '  faultline run --spec <path> --target <url> [--seed <uint64>] [--steps <n>] [--out <dir>] [--timeout <ms>] [--principal-a <hdr>] [--principal-b <hdr>] [--no-minimize] [--ui] [--ui-port <port>]',
+    '  faultline run --spec <path> --target <url> [--seed <uint64>] [--steps <n>] [--out <dir>] [--timeout <ms>] [--principal-a <hdr>] [--principal-b <hdr>] [--public-paths <p1,p2>] [--no-minimize] [--ui] [--ui-port <port>]',
     '  faultline import-har <traffic.har> [--out <spec.yaml>] [--title <name>] [--server <url>]',
     '  faultline replay <file.faultline.json> [--target <url>]',
     '  faultline ui [--port <port>] [--artifact <file.faultline.json>]',
@@ -110,6 +110,10 @@ export async function runCli(argv: string[]): Promise<CliResult> {
 
       const principalARaw = getFlag(rest, '--principal-a');
       const principalBRaw = getFlag(rest, '--principal-b');
+      const publicPathsRaw = getFlag(rest, '--public-paths');
+      const publicPaths = publicPathsRaw
+        ? publicPathsRaw.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+        : undefined;
       if ((principalARaw && !principalBRaw) || (!principalARaw && principalBRaw)) {
         throw new Error('Both --principal-a and --principal-b must be provided together');
       }
@@ -118,6 +122,7 @@ export async function runCli(argv: string[]): Promise<CliResult> {
           ? {
               principalA: parseHeaderFlag(principalARaw, '--principal-a'),
               principalB: parseHeaderFlag(principalBRaw, '--principal-b'),
+              publicPaths,
             }
           : undefined;
 

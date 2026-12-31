@@ -12,6 +12,7 @@ import {
   executeStep,
   evaluateExchanges,
   buildResolvedUrl,
+  isPublicPath,
   runStatefulSession,
 } from '../src/index.js';
 
@@ -336,5 +337,131 @@ paths:
       1,
     );
     expect(denied).toBeUndefined();
+  });
+
+  it('excludes configured publicPaths from authz_violation checks and evicts deleted resources from pool', async () => {
+    expect(isPublicPath('/posts/{id}', ['/posts/{id}'])).toBe(true);
+    expect(isPublicPath('/public/profiles/{id}', ['/public/*'])).toBe(true);
+    expect(isPublicPath('/notes/{id}', ['/posts/{id}', '/public/*'])).toBe(false);
+
+    const publicEp: EndpointSpec = {
+      id: 'get:/posts/{id}',
+      key: 'GET /posts/{id}',
+      method: 'GET',
+      path: '/posts/{id}',
+      tags: [],
+      parameters: [],
+      requestBodyRequired: false,
+      responses: { '200': { statusCode: '200' } },
+    };
+    const publicRead = evaluateExchanges(
+      [
+        {
+          stepId: 2,
+          stepIndex: 1,
+          method: 'GET',
+          pathTemplate: '/posts/{id}',
+          url: 'http://127.0.0.1:4000/posts/p1',
+          requestHeaders: {},
+          status: 200,
+          responseHeaders: { 'content-type': 'application/json' },
+          responseBody: { id: 'p1' },
+          rawBody: '{"id":"p1"}',
+          durationMs: 1,
+          timestampMs: Date.now(),
+          principal: 'B',
+        },
+      ],
+      [],
+      publicEp,
+      1,
+      1,
+      [],
+      ['/posts/{id}'],
+    );
+    expect(publicRead).toBeUndefined();
+
+    // Verify DELETE evicts created IDs from producerPool so later steps do not cascade 404s.
+    const items = new Map<string, { id: string }>();
+    let seq = 1;
+    let deletedHit404 = 0;
+    const server = http.createServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      if (req.method === 'POST' && req.url === '/items') {
+        const id = `itm_${seq++}`;
+        items.set(id, { id });
+        res.writeHead(201);
+        res.end(JSON.stringify({ id }));
+        return;
+      }
+      const match = req.url?.match(/^\/items\/([^/]+)$/);
+      if (match) {
+        const id = match[1]!;
+        if (req.method === 'DELETE') {
+          if (items.delete(id)) {
+            res.writeHead(204);
+            res.end();
+          } else {
+            deletedHit404++;
+            res.writeHead(404);
+            res.end('{"error":"not_found"}');
+          }
+          return;
+        }
+        if (req.method === 'GET') {
+          if (items.has(id)) {
+            res.writeHead(200);
+            res.end(JSON.stringify({ id }));
+          } else {
+            deletedHit404++;
+            res.writeHead(404);
+            res.end('{"error":"not_found"}');
+          }
+          return;
+        }
+      }
+      res.writeHead(404);
+      res.end('{}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const graph = buildDependencyGraph(
+        parseOpenApiString(`
+openapi: 3.1.0
+info: { title: PoolEvict, version: 1.0.0 }
+paths:
+  /items:
+    post:
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { id: { type: string } }
+  /items/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: ok }
+    delete:
+      responses:
+        '204': { description: deleted }
+`),
+      );
+      await runStatefulSession(graph, {
+        seed: 42n,
+        targetUrl: `http://127.0.0.1:${port}`,
+        specPath: 'inline.yaml',
+        maxSteps: 40,
+        stopOnFirstFailure: false,
+      });
+      expect(deletedHit404).toBe(0);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

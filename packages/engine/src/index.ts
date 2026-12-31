@@ -21,6 +21,7 @@ export {
   computeLatencyStats,
   evaluateExchanges,
   executeStep,
+  isPublicPath,
   runStatefulSession,
   type AuthPrincipalConfig,
   type ExecuteStepOptions,
