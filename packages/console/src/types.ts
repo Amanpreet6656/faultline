@@ -33,6 +33,7 @@ export interface ExchangeItem {
   error?: string;
   concurrentGroupId?: number;
   concurrentIndex?: number;
+  principal?: 'A' | 'B';
 }
 
 export interface FailureInfo {
@@ -54,6 +55,7 @@ export interface StepItem {
   pathParams: Record<string, unknown>;
   query: Record<string, unknown>;
   body?: unknown;
+  principal?: 'A' | 'B';
 }
 
 export interface CoverageSample {

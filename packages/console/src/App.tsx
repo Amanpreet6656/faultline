@@ -38,6 +38,28 @@ function formatJson(value: unknown): string {
   }
 }
 
+function failureBannerClass(kind: string): string {
+  if (kind === 'authz_violation') return 'fault-banner fault-authz';
+  return 'fault-banner';
+}
+
+function failureLabel(kind: string): string {
+  switch (kind) {
+    case 'authz_violation':
+      return 'AUTHZ VIOLATION';
+    case 'schema_violation':
+      return 'SCHEMA VIOLATION';
+    case 'invariant_violation':
+      return 'INVARIANT VIOLATION';
+    case 'http_5xx':
+      return 'HTTP 5XX';
+    case 'network_error':
+      return 'NETWORK ERROR';
+    default:
+      return kind.toUpperCase();
+  }
+}
+
 export function App() {
   const [snap, setSnap] = useState<ConsoleSnapshot>(EMPTY_SNAPSHOT);
   const [tab, setTab] = useState<TabKey>('telemetry');
@@ -168,8 +190,8 @@ export function App() {
 
       <main className="workspace">
         {snap.failure && (
-          <div className="fault-banner">
-            <strong>{snap.failure.kind.toUpperCase()}</strong>
+          <div className={failureBannerClass(snap.failure.kind)}>
+            <strong>{failureLabel(snap.failure.kind)}</strong>
             <span>{snap.failure.endpointKey}</span>
             <span>{snap.failure.message}</span>
           </div>
@@ -223,6 +245,7 @@ export function App() {
                         <th>STEP</th>
                         <th>METHOD</th>
                         <th>PATH</th>
+                        <th>PRINC</th>
                         <th>STATUS</th>
                         <th>LATENCY</th>
                         <th>CONC</th>
@@ -236,6 +259,9 @@ export function App() {
                           <td>{ex.stepId}</td>
                           <td className="method-cell">{ex.method}</td>
                           <td className="mono-wrap">{ex.pathTemplate}</td>
+                          <td className={ex.principal === 'B' ? 'princ-b' : 'st-muted'}>
+                            {ex.principal ?? '—'}
+                          </td>
                           <td className={statusClass(ex.status)}>{ex.status || 'ERR'}</td>
                           <td>{ex.durationMs.toFixed(2)} ms</td>
                           <td>{ex.concurrentGroupId !== undefined ? `dup#${ex.concurrentIndex}` : '1'}</td>
@@ -368,6 +394,7 @@ export function App() {
                             [{i + 1}] {step.method} {step.pathTemplate}
                           </span>
                           <span className="step-meta">
+                            {step.principal ? `principal=${step.principal} ` : ''}
                             conc={step.concurrency} tags={step.mutationTags.join(',')}
                           </span>
                         </div>
