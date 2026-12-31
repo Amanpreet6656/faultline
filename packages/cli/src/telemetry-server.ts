@@ -4,11 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type {
-  HttpExchange,
-  MinimizedArtifact,
-  TelemetryEvent,
+import {
+  buildCoverageSignature,
+  type HttpExchange,
+  type MinimizedArtifact,
+  type TelemetryEvent,
 } from '@faultline/core';
+import { computeLatencyStats } from '@faultline/engine';
 
 export interface TelemetrySnapshot {
   status: 'idle' | 'running' | 'minimizing' | 'fault' | 'clean';
@@ -255,14 +257,63 @@ export async function startTelemetryServer(options: {
     port: addr.port,
     pushEvent: applyEvent,
     loadArtifact: (artifact: MinimizedArtifact) => {
+      const exchanges = artifact.rawExchanges ?? [];
+      const seenSigs = new Set<string>();
+      const latencies: number[] = [];
+      const coverageSamples: Array<{ req: number; signatures: number }> = [];
+      const latencySamples: Array<{ req: number; p50: number; p95: number; p99: number }> = [];
+      let totalDurationMs = 0;
+      let minStartMs = Number.POSITIVE_INFINITY;
+      let maxEndMs = Number.NEGATIVE_INFINITY;
+
+      for (let i = 0; i < exchanges.length; i++) {
+        const ex = exchanges[i]!;
+        const sig = buildCoverageSignature(
+          `${ex.method} ${ex.pathTemplate}`,
+          ex.status,
+          ex.responseBody,
+        );
+        seenSigs.add(sig);
+        const dur = Number.isFinite(ex.durationMs) && ex.durationMs > 0 ? ex.durationMs : 0;
+        latencies.push(dur);
+        totalDurationMs += dur;
+        if (Number.isFinite(ex.timestampMs)) {
+          minStartMs = Math.min(minStartMs, ex.timestampMs);
+          maxEndMs = Math.max(maxEndMs, ex.timestampMs + dur);
+        }
+        const pct = computeLatencyStats(latencies);
+        coverageSamples.push({ req: i + 1, signatures: seenSigs.size });
+        latencySamples.push({ req: i + 1, p50: pct.p50, p95: pct.p95, p99: pct.p99 });
+      }
+
+      const finalLatency = computeLatencyStats(latencies);
+      const wallSpanMs =
+        Number.isFinite(minStartMs) && Number.isFinite(maxEndMs) && maxEndMs > minStartMs
+          ? maxEndMs - minStartMs
+          : 0;
+      const elapsedMs = Math.max(wallSpanMs, totalDurationMs, exchanges.length > 0 ? 1 : 0);
+      const requestsPerSec =
+        exchanges.length > 0 && elapsedMs > 0
+          ? Number(((exchanges.length / elapsedMs) * 1000).toFixed(2))
+          : 0;
+
       snapshot.status = 'fault';
       snapshot.seed = artifact.seed;
       snapshot.specPath = artifact.specPath;
       snapshot.targetUrl = artifact.targetUrl;
       snapshot.artifact = artifact;
       snapshot.failure = artifact.failure;
-      snapshot.exchanges = artifact.rawExchanges;
-      snapshot.totalRequests = artifact.rawExchanges.length;
+      snapshot.exchanges = exchanges;
+      snapshot.totalRequests = exchanges.length;
+      snapshot.uniqueSignatures = seenSigs.size;
+      snapshot.requestsPerSec = requestsPerSec;
+      snapshot.latencyMs = {
+        p50: finalLatency.p50,
+        p95: finalLatency.p95,
+        p99: finalLatency.p99,
+      };
+      snapshot.coverageSamples = coverageSamples;
+      snapshot.latencySamples = latencySamples;
       broadcast();
     },
     getSnapshot: () => structuredClone(snapshot),

@@ -202,4 +202,102 @@ describe('CLI and telemetry server', () => {
       await rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('computes non-zero telemetry KPIs and curves when loading a static artifact', async () => {
+    const ui = await startTelemetryServer({ port: 0 });
+    try {
+      const baseTs = 1798617600000;
+      ui.loadArtifact({
+        version: '1.0',
+        seed: '42',
+        specPath: 'bola-tenant-api.yaml',
+        targetUrl: 'http://127.0.0.1:4000',
+        originalStepCount: 3,
+        minimizedStepCount: 2,
+        minimizationMs: 12.5,
+        probesExecuted: 4,
+        failure: {
+          kind: 'authz_violation',
+          endpointKey: 'GET /notes/{id}',
+          status: 200,
+          message: 'Principal B read Principal A note',
+          stepIndex: 2,
+          exchangeIndex: 2,
+        },
+        steps: [],
+        minimizedExchanges: [],
+        rawExchanges: [
+          {
+            stepId: 1,
+            stepIndex: 0,
+            method: 'POST',
+            pathTemplate: '/notes',
+            url: 'http://127.0.0.1:4000/notes',
+            requestHeaders: {},
+            status: 201,
+            responseHeaders: {},
+            responseBody: { id: 'note_1', ownerId: 'alice' },
+            rawBody: '{"id":"note_1","ownerId":"alice"}',
+            durationMs: 10,
+            timestampMs: baseTs,
+            principal: 'A',
+          },
+          {
+            stepId: 2,
+            stepIndex: 1,
+            method: 'DELETE',
+            pathTemplate: '/notes/{id}',
+            url: 'http://127.0.0.1:4000/notes/note_1',
+            requestHeaders: {},
+            status: 403,
+            responseHeaders: {},
+            responseBody: { error: 'Forbidden' },
+            rawBody: '{"error":"Forbidden"}',
+            durationMs: 5,
+            timestampMs: baseTs + 20,
+            principal: 'B',
+          },
+          {
+            stepId: 3,
+            stepIndex: 2,
+            method: 'GET',
+            pathTemplate: '/notes/{id}',
+            url: 'http://127.0.0.1:4000/notes/note_1',
+            requestHeaders: {},
+            status: 200,
+            responseHeaders: {},
+            responseBody: { id: 'note_1', ownerId: 'alice' },
+            rawBody: '{"id":"note_1","ownerId":"alice"}',
+            durationMs: 25,
+            timestampMs: baseTs + 40,
+            principal: 'B',
+          },
+        ],
+        createdAt: new Date(baseTs).toISOString(),
+      });
+
+      const res = await fetch(`${ui.url}/api/state`);
+      expect(res.status).toBe(200);
+      const state = (await res.json()) as {
+        status: string;
+        totalRequests: number;
+        uniqueSignatures: number;
+        requestsPerSec: number;
+        latencyMs: { p50: number; p95: number; p99: number };
+        coverageSamples: Array<{ req: number; signatures: number }>;
+        latencySamples: Array<{ req: number; p50: number; p95: number; p99: number }>;
+      };
+      expect(state.status).toBe('fault');
+      expect(state.totalRequests).toBe(3);
+      expect(state.uniqueSignatures).toBe(3);
+      expect(state.requestsPerSec).toBeGreaterThan(0);
+      expect(state.latencyMs.p50).toBe(10);
+      expect(state.latencyMs.p95).toBe(25);
+      expect(state.latencyMs.p99).toBe(25);
+      expect(state.coverageSamples).toHaveLength(3);
+      expect(state.latencySamples).toHaveLength(3);
+    } finally {
+      await ui.close();
+    }
+  });
 });
