@@ -38,15 +38,18 @@ node packages/cli/dist/bin.js run \
   --seed 42 \
   --steps 200
 
-# Bootstrap a baseline OpenAPI 3.1 spec from a local HAR 1.2 capture (strips Authorization/Cookie values)
+# Bootstrap a baseline OpenAPI 3.1 spec from a local HAR 1.2 capture
+# (strips Authorization/Cookie headers, sensitive query params, and secret body keys)
 node packages/cli/dist/bin.js import-har traffic.har --out inferred.openapi.yaml --title "My API"
 
 # Run two-principal authorization (BOLA/IDOR) contract checks using disposable local test tokens
+# Use --public-paths to exclude intentionally public/shared endpoints (exact templates or prefix globs)
 node packages/cli/dist/bin.js run \
   --spec packages/arena/specs/bola-tenant-api.yaml \
   --target http://127.0.0.1:4000 \
   --principal-a "Authorization: Bearer token-alice" \
   --principal-b "Authorization: Bearer token-bob" \
+  --public-paths "/posts/{id},/public/*" \
   --seed 42 \
   --steps 100
 
@@ -56,6 +59,8 @@ node packages/cli/dist/bin.js replay .faultline-out/state-leak-api-seed-42.fault
 # Serve the local DevTools telemetry console with a saved artifact
 node packages/cli/dist/bin.js ui --port 4177 --artifact .faultline-out/state-leak-api-seed-42.faultline.json
 ```
+
+![Faultline telemetry console displaying an amber AUTHZ VIOLATION banner and principal A/B minimized trace diff for bola-tenant-api](docs/console-bola.png)
 
 ## Real Arena Benchmarks
 
@@ -164,8 +169,8 @@ The exported file includes its own loopback-only guard, dynamic `BindingRef` res
 
 ## Limitations
 
-- **OpenAPI spec quality:** Faultline's dependency graph and payload mutators are only as accurate as the input contract. If a backend lacks an OpenAPI 3.x spec, `faultline import-har` can bootstrap a baseline YAML file from local HAR 1.2 traffic captures, but inferred schemas omit unseen endpoints, enum values, validation bounds, and optional fields that never appeared in the recording.
-- **Not a full security scanner:** Faultline checks crashes (`http_5xx`), response contract violations (`schema_violation`), malformed JSON, custom invariants, and optional two-principal cross-tenant access leaks (`authz_violation` via `--principal-a` / `--principal-b`). It does not cover full RBAC role matrices (admin vs. editor vs. viewer), public/shared resource exceptions (which can trigger false positives under strict principal-B checks), CSRF, SSRF, or injection classes.
+- **OpenAPI spec quality:** Faultline's dependency graph and payload mutators are only as accurate as the input contract. If a backend lacks an OpenAPI 3.x spec, `faultline import-har` can bootstrap a baseline YAML file from local HAR 1.2 traffic captures, but inferred schemas omit unseen endpoints, enum values, validation bounds, and optional fields that never appeared in the recording. Sensitive query/body key names (such as `password`, `api_key`, `accessToken`, and `refreshToken`) are intentionally omitted from generated schemas so nothing sensitive can leak; re-add non-value field definitions manually if fuzzing auth routes like `POST /login`.
+- **Not a full security scanner:** Faultline checks crashes (`http_5xx`), response contract violations (`schema_violation`), malformed JSON, custom invariants, and optional two-principal cross-tenant access leaks (`authz_violation` via `--principal-a` / `--principal-b`; pass `--public-paths` for intentionally public/shared routes). It does not cover full RBAC role matrices (admin vs. editor vs. viewer), CSRF, SSRF, or injection classes.
 - **Timing-sensitive concurrency:** Request sequences and payload mutations are deterministic via `xoshiro256**`, but race-condition bugs (like `race-ledger-api`) still depend on OS and event-loop scheduling jitter. `ddmin` compensates with per-candidate `raceRetries`, though a specific race may occasionally need more retries to reproduce reliably.
 - **Stateful replay reset:** During automated integration tests, `@faultline/arena` resets in-memory state between `ddmin` probes via an internal JS hook. When running `faultline replay` against an external local server without a reset hook, you may need to restart or reseed the target database manually.
 - **Test credentials in artifacts:** When `--principal-a` / `--principal-b` are used, the exact request headers are persisted into exported `.faultline.json` and `.repro.test.ts` files so replays work standalone. Only pass disposable local test credentials.
