@@ -9,9 +9,9 @@
   "summary": {
     "totalRuns": 9,
     "bugsDiscovered": 9,
-    "avgRequestsPerSec": 1254.08,
+    "avgRequestsPerSec": 997.12,
     "maxMinimizedSteps": 4,
-    "totalDdminProbes": 663
+    "totalDdminProbes": 422
   },
   "runs": [
     {
@@ -20,18 +20,18 @@
       "found": true,
       "failureKind": "http_5xx",
       "endpoint": "POST /orders/{id}/refund",
-      "stepsRun": 177,
-      "totalRequests": 189,
-      "uniqueSignatures": 16,
-      "requestsPerSec": 912.65,
+      "stepsRun": 27,
+      "totalRequests": 31,
+      "uniqueSignatures": 10,
+      "requestsPerSec": 335.49,
       "latencyMs": {
-        "p50": 0.67,
-        "p95": 1.96,
-        "p99": 3.67
+        "p50": 1.33,
+        "p95": 5.58,
+        "p99": 39.76
       },
       "minimizedSteps": 4,
-      "minimizationMs": 2385.02,
-      "probesExecuted": 253
+      "minimizationMs": 354.97,
+      "probesExecuted": 33
     },
     {
       "target": "state-leak-api",
@@ -39,18 +39,18 @@
       "found": true,
       "failureKind": "http_5xx",
       "endpoint": "POST /orders/{id}/refund",
-      "stepsRun": 211,
-      "totalRequests": 227,
-      "uniqueSignatures": 16,
-      "requestsPerSec": 2930.35,
+      "stepsRun": 110,
+      "totalRequests": 116,
+      "uniqueSignatures": 11,
+      "requestsPerSec": 1619.65,
       "latencyMs": {
-        "p50": 0.24,
-        "p95": 0.38,
-        "p99": 0.58
+        "p50": 0.46,
+        "p95": 0.8,
+        "p99": 0.89
       },
       "minimizedSteps": 4,
-      "minimizationMs": 2180.73,
-      "probesExecuted": 129
+      "minimizationMs": 1830.66,
+      "probesExecuted": 166
     },
     {
       "target": "state-leak-api",
@@ -58,18 +58,18 @@
       "found": true,
       "failureKind": "http_5xx",
       "endpoint": "POST /orders/{id}/refund",
-      "stepsRun": 64,
-      "totalRequests": 71,
-      "uniqueSignatures": 16,
-      "requestsPerSec": 3055.45,
+      "stepsRun": 32,
+      "totalRequests": 34,
+      "uniqueSignatures": 9,
+      "requestsPerSec": 2404.02,
       "latencyMs": {
-        "p50": 0.23,
-        "p95": 0.34,
-        "p99": 3.33
+        "p50": 0.34,
+        "p95": 0.64,
+        "p99": 0.7
       },
       "minimizedSteps": 4,
-      "minimizationMs": 394.85,
-      "probesExecuted": 124
+      "minimizationMs": 256.17,
+      "probesExecuted": 66
     },
     {
       "target": "race-ledger-api",
@@ -80,14 +80,14 @@
       "stepsRun": 77,
       "totalRequests": 88,
       "uniqueSignatures": 8,
-      "requestsPerSec": 367.47,
+      "requestsPerSec": 364.52,
       "latencyMs": {
         "p50": 0.53,
-        "p95": 15.9,
-        "p99": 16.22
+        "p95": 16.25,
+        "p99": 16.73
       },
       "minimizedSteps": 2,
-      "minimizationMs": 3239.44,
+      "minimizationMs": 3370.62,
       "probesExecuted": 74
     },
     {
@@ -99,14 +99,14 @@
       "stepsRun": 26,
       "totalRequests": 30,
       "uniqueSignatures": 7,
-      "requestsPerSec": 400.43,
+      "requestsPerSec": 384.86,
       "latencyMs": {
-        "p50": 0.36,
-        "p95": 15.95,
-        "p99": 16.01
+        "p50": 0.42,
+        "p95": 15.85,
+        "p99": 15.87
       },
       "minimizedSteps": 2,
-      "minimizationMs": 669.76,
+      "minimizationMs": 713.33,
       "probesExecuted": 45
     },
     {
@@ -118,14 +118,14 @@
       "stepsRun": 14,
       "totalRequests": 16,
       "uniqueSignatures": 6,
-      "requestsPerSec": 441.59,
+      "requestsPerSec": 431.52,
       "latencyMs": {
-        "p50": 0.32,
-        "p95": 15.7,
-        "p99": 15.7
+        "p50": 0.4,
+        "p95": 15.85,
+        "p99": 15.85
       },
       "minimizedSteps": 2,
-      "minimizationMs": 360.97,
+      "minimizationMs": 374.9,
       "probesExecuted": 36
     },
     {
@@ -137,14 +137,14 @@
       "stepsRun": 1,
       "totalRequests": 1,
       "uniqueSignatures": 1,
-      "requestsPerSec": 219.27,
+      "requestsPerSec": 660.06,
       "latencyMs": {
-        "p50": 4.39,
-        "p95": 4.39,
-        "p99": 4.39
+        "p50": 1.39,
+        "p95": 1.39,
+        "p99": 1.39
       },
       "minimizedSteps": 1,
-      "minimizationMs": 1.03,
+      "minimizationMs": 0.83,
       "probesExecuted": 0
     },
     {
@@ -158,12 +158,12 @@
       "uniqueSignatures": 1,
       "requestsPerSec": 1000,
       "latencyMs": {
-        "p50": 0.39,
-        "p95": 0.39,
-        "p99": 0.39
+        "p50": 0.46,
+        "p95": 0.46,
+        "p99": 0.46
       },
       "minimizedSteps": 1,
-      "minimizationMs": 0.41,
+      "minimizationMs": 0.46,
       "probesExecuted": 0
     },
     {
@@ -175,14 +175,14 @@
       "stepsRun": 3,
       "totalRequests": 3,
       "uniqueSignatures": 3,
-      "requestsPerSec": 1959.54,
+      "requestsPerSec": 1773.98,
       "latencyMs": {
-        "p50": 0.35,
-        "p95": 0.44,
-        "p99": 0.44
+        "p50": 0.43,
+        "p95": 0.48,
+        "p99": 0.48
       },
       "minimizedSteps": 1,
-      "minimizationMs": 1.44,
+      "minimizationMs": 1.82,
       "probesExecuted": 2
     }
   ]
