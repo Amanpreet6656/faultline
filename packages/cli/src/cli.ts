@@ -1,6 +1,7 @@
 import path from 'node:path';
-import { parseOpenApiFile, buildDependencyGraph } from '@faultline/graph';
-import { assertLocalhostUrl, runStatefulSession } from '@faultline/engine';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { parseOpenApiFile, buildDependencyGraph, importHarFileToOpenApi } from '@faultline/graph';
+import { assertLocalhostUrl, runStatefulSession, type AuthPrincipalConfig } from '@faultline/engine';
 import {
   executeSequence,
   loadArtifact,
@@ -44,12 +45,26 @@ function parsePort(raw: string | undefined, defaultValue: number, flag: string):
   return num;
 }
 
+function parseHeaderFlag(raw: string, flag: string): Record<string, string> {
+  const sep = raw.indexOf(':');
+  if (sep <= 0) {
+    throw new Error(`Invalid ${flag} value: expected "Header-Name: value"`);
+  }
+  const name = raw.slice(0, sep).trim().toLowerCase();
+  const value = raw.slice(sep + 1).trim();
+  if (name.length === 0 || value.length === 0) {
+    throw new Error(`Invalid ${flag} value: header name and value must be non-empty`);
+  }
+  return { [name]: value };
+}
+
 function usage(): string {
   return [
     'Faultline - Deterministic stateful API QA & ddmin crash minimizer',
     '',
     'Commands:',
-    '  faultline run --spec <path> --target <url> [--seed <uint64>] [--steps <n>] [--out <dir>] [--timeout <ms>] [--no-minimize] [--ui] [--ui-port <port>]',
+    '  faultline run --spec <path> --target <url> [--seed <uint64>] [--steps <n>] [--out <dir>] [--timeout <ms>] [--principal-a <hdr>] [--principal-b <hdr>] [--no-minimize] [--ui] [--ui-port <port>]',
+    '  faultline import-har <traffic.har> [--out <spec.yaml>] [--title <name>] [--server <url>]',
     '  faultline replay <file.faultline.json> [--target <url>]',
     '  faultline ui [--port <port>] [--artifact <file.faultline.json>]',
   ].join('\n');
@@ -93,6 +108,19 @@ export async function runCli(argv: string[]): Promise<CliResult> {
       const enableUi = hasFlag(rest, '--ui');
       const uiPort = parsePort(getFlag(rest, '--ui-port'), 4177, '--ui-port');
 
+      const principalARaw = getFlag(rest, '--principal-a');
+      const principalBRaw = getFlag(rest, '--principal-b');
+      if ((principalARaw && !principalBRaw) || (!principalARaw && principalBRaw)) {
+        throw new Error('Both --principal-a and --principal-b must be provided together');
+      }
+      const authPrincipals: AuthPrincipalConfig | undefined =
+        principalARaw && principalBRaw
+          ? {
+              principalA: parseHeaderFlag(principalARaw, '--principal-a'),
+              principalB: parseHeaderFlag(principalBRaw, '--principal-b'),
+            }
+          : undefined;
+
       let telemetry: TelemetryServerHandle | undefined;
       if (enableUi) {
         telemetry = await startTelemetryServer({ port: uiPort });
@@ -113,6 +141,7 @@ export async function runCli(argv: string[]): Promise<CliResult> {
           maxSteps,
           timeoutMs,
           stopOnFirstFailure: true,
+          authPrincipals,
           onTelemetry: (ev) => telemetry?.pushEvent(ev),
         });
 
@@ -153,6 +182,29 @@ export async function runCli(argv: string[]): Promise<CliResult> {
           await telemetry.close();
         }
       }
+    }
+
+    if (cmd === 'import-har') {
+      const harPath = rest[0];
+      if (!harPath) {
+        errLog('Missing HAR file path: faultline import-har <traffic.har> [--out <spec.yaml>]');
+        return { exitCode: 1, stdout, stderr };
+      }
+      const outPath = path.resolve(
+        getFlag(rest, '--out') ??
+          `${path.basename(harPath, path.extname(harPath))}.openapi.yaml`,
+      );
+      const title = getFlag(rest, '--title');
+      const serverUrl = getFlag(rest, '--server');
+      const { yaml, summary } = await importHarFileToOpenApi(path.resolve(harPath), {
+        title,
+        serverUrl,
+      });
+      await mkdir(path.dirname(outPath), { recursive: true });
+      await writeFile(outPath, yaml, 'utf8');
+      log(`[import-har] ${summary.endpoints.length} endpoints inferred from ${harPath}`);
+      log(`[export] ${outPath}`);
+      return { exitCode: 0, stdout, stderr };
     }
 
     if (cmd === 'replay') {

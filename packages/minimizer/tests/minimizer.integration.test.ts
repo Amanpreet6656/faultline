@@ -5,6 +5,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
+  BOLA_TEST_TOKENS,
+  startBolaTenantApi,
   startBoundaryParserApi,
   startRaceLedgerApi,
   startStateLeakApi,
@@ -258,6 +260,68 @@ describe('arena end-to-end discovery, ddmin minimization, and repro export', () 
       const reproPath = path.join(tmpDir, 'boundary.repro.test.ts');
       await writeArtifact(artifactPath, artifact);
       await writeVitestRepro(reproPath, artifact);
+
+      server.reset();
+      await assertGeneratedReproFails(artifactPath, reproPath, server.url);
+    } finally {
+      await server.close();
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('discovers and minimizes bola-tenant-api authz_violation to 2 steps', async () => {
+    const server = await startBolaTenantApi();
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'faultline-bola-'));
+    try {
+      const spec = await parseOpenApiFile(server.specPath);
+      const graph = buildDependencyGraph(spec);
+      let foundTrace: TraceRecord | undefined;
+
+      for (const seed of [42n, 7n, 13n, 99n, 2026n]) {
+        server.reset();
+        const res = await runStatefulSession(graph, {
+          seed,
+          targetUrl: server.url,
+          specPath: server.specPath,
+          maxSteps: 100,
+          stopOnFirstFailure: true,
+          authPrincipals: {
+            principalA: { authorization: BOLA_TEST_TOKENS.principalA },
+            principalB: { authorization: BOLA_TEST_TOKENS.principalB },
+          },
+        });
+        if (res.trace) {
+          foundTrace = res.trace;
+          break;
+        }
+      }
+
+      expect(foundTrace).toBeDefined();
+      expect(foundTrace!.failure.kind).toBe('authz_violation');
+      expect(foundTrace!.failure.endpointKey).toBe('GET /notes/{id}');
+
+      const longTrace = padTraceToMinSteps(foundTrace!, 52);
+      const artifact = await minimizeTrace(longTrace, graph, {
+        beforeProbe: () => server.reset(),
+      });
+
+      expect(artifact.originalStepCount).toBeGreaterThanOrEqual(50);
+      expect(artifact.minimizedStepCount).toBe(2);
+      expect(artifact.steps.map((s) => `${s.method} ${s.pathTemplate}`)).toEqual([
+        'POST /notes',
+        'GET /notes/{id}',
+      ]);
+      expect(artifact.steps[0]?.principal).toBe('A');
+      expect(artifact.steps[1]?.principal).toBe('B');
+
+      const artifactPath = path.join(tmpDir, 'bola.faultline.json');
+      const reproPath = path.join(tmpDir, 'bola.repro.test.ts');
+      await writeArtifact(artifactPath, artifact);
+      await writeVitestRepro(reproPath, artifact);
+
+      server.reset();
+      const replay = await executeSequence(artifact.steps, graph, server.url);
+      expect(replay.failure?.kind).toBe('authz_violation');
 
       server.reset();
       await assertGeneratedReproFails(artifactPath, reproPath, server.url);

@@ -131,6 +131,12 @@ describe('Faultline regression reproducer', () => {
       const batch = await Promise.all(Array.from({ length: count }, () => sendOne()));
       for (const r of batch) {
         expect(r.status, \`Unexpected 5xx on \${step.method} \${step.pathTemplate}: \${r.rawBody}\`).toBeLessThan(500);
+        if (step.principal === 'B') {
+          expect(
+            r.status >= 400 && r.status < 500,
+            \`Authorization violation: Principal B received HTTP \${r.status} on \${step.method} \${step.pathTemplate}: \${r.rawBody}\`,
+          ).toBe(true);
+        }
         if (r.body && typeof r.body === 'object' && 'balance' in r.body && typeof r.body.balance === 'number') {
           expect(r.body.balance, \`Contract violation: negative balance \${r.body.balance}\`).toBeGreaterThanOrEqual(0);
         }

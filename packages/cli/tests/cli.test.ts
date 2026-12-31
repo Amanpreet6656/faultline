@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -131,5 +131,75 @@ describe('CLI and telemetry server', () => {
     ]);
     expect(badTimeout.exitCode).toBe(1);
     expect(badTimeout.stderr.join('\n')).toContain('Invalid --timeout');
+  });
+
+  it('imports a HAR capture into an OpenAPI YAML spec and validates paired principal flags', async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'faultline-har-'));
+    try {
+      const harPath = path.join(tmpDir, 'traffic.har');
+      const specPath = path.join(tmpDir, 'inferred.yaml');
+      await writeFile(
+        harPath,
+        JSON.stringify({
+          log: {
+            version: '1.2',
+            entries: [
+              {
+                request: {
+                  method: 'POST',
+                  url: 'http://127.0.0.1:4000/items',
+                  headers: [{ name: 'Authorization', value: 'Bearer do-not-leak' }],
+                  postData: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({ name: 'widget' }),
+                  },
+                },
+                response: {
+                  status: 201,
+                  content: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({ id: 'itm_1', name: 'widget' }),
+                  },
+                },
+              },
+              {
+                request: {
+                  method: 'GET',
+                  url: 'http://127.0.0.1:4000/items/itm_1',
+                },
+                response: {
+                  status: 200,
+                  content: {
+                    mimeType: 'application/json',
+                    text: JSON.stringify({ id: 'itm_1', name: 'widget' }),
+                  },
+                },
+              },
+            ],
+          },
+        }),
+        'utf8',
+      );
+
+      const res = await runCli(['import-har', harPath, '--out', specPath, '--title', 'Items']);
+      expect(res.exitCode).toBe(0);
+      const yaml = await readFile(specPath, 'utf8');
+      expect(yaml).toContain('/items/{id}');
+      expect(yaml).not.toContain('do-not-leak');
+
+      const missingPair = await runCli([
+        'run',
+        '--spec',
+        specPath,
+        '--target',
+        'http://127.0.0.1:4000',
+        '--principal-a',
+        'Authorization: Bearer a',
+      ]);
+      expect(missingPair.exitCode).toBe(1);
+      expect(missingPair.stderr.join('\n')).toContain('--principal-b');
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });
