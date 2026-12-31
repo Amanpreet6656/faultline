@@ -4,18 +4,18 @@
 
 Deterministic, zero-config stateful API property-testing engine and automated crash minimizer built in TypeScript (`Node.js >= 20`, pnpm workspaces).
 
-Faultline ingests a local OpenAPI 3.x spec, infers a Producer-Consumer Dependency Graph across endpoints, executes seeded stateful request sequences strictly against loopback addresses (`localhost`, `127.0.0.1`, `::1`), detects HTTP 5xx failures, schema contract violations, malformed JSON responses, and invariant errors, and applies Andreas Zeller's Delta Debugging (`ddmin`) algorithm to shrink failure traces into minimal `.faultline.json` replays and standalone Vitest regression tests.
+Faultline ingests a local OpenAPI 3.x spec (or bootstraps one from a local HAR 1.2 capture via `import-har`), infers a Producer-Consumer Dependency Graph across endpoints, executes seeded stateful request sequences strictly against loopback addresses (`localhost`, `127.0.0.1`, `::1`), detects HTTP 5xx failures, schema contract violations, malformed JSON responses, cross-principal authorization leaks, and invariant errors, and applies Andreas Zeller's Delta Debugging (`ddmin`) algorithm to shrink failure traces into minimal `.faultline.json` replays and standalone Vitest regression tests.
 
 ## Packages
 
 | Package | Responsibility |
 | --- | --- |
 | `@faultline/core` | 64-bit `xoshiro256**` PRNG, JSON canonicalizer, FNV-1a response-shape hasher, shared types |
-| `@faultline/graph` | OpenAPI 3.0/3.1 YAML/JSON parser, `$ref` cycle handling, producer-consumer DAG builder |
-| `@faultline/engine` | Hard localhost guard, payload/boundary/concurrency mutators, schema validator, coverage feedback loop |
+| `@faultline/graph` | OpenAPI 3.0/3.1 YAML/JSON parser, HAR-to-OpenAPI 3.1 importer, `$ref` cycle handling, producer-consumer DAG builder |
+| `@faultline/engine` | Hard localhost guard, payload/boundary/concurrency mutators, multi-principal BOLA checks, schema validator, coverage feedback loop |
 | `@faultline/minimizer` | `ddmin` sequence reducer with binding remapping, `.faultline.json` & Vitest reproducer exporters |
-| `@faultline/arena` | Three intentionally buggy Express APIs (`state-leak-api`, `race-ledger-api`, `boundary-parser-api`) |
-| `@faultline/cli` | `faultline run`, `faultline replay`, `faultline ui`, and loopback SSE telemetry server |
+| `@faultline/arena` | Four intentionally buggy Express APIs (`state-leak-api`, `race-ledger-api`, `boundary-parser-api`, `bola-tenant-api`) |
+| `@faultline/cli` | `faultline run`, `faultline import-har`, `faultline replay`, `faultline ui`, and loopback SSE telemetry server |
 | `@faultline/console` | Read-only React + Vite DevTools telemetry dashboard (coverage curve, latency percentiles, graph, diff) |
 
 ## Quickstart
@@ -37,6 +37,18 @@ node packages/cli/dist/bin.js run \
   --target http://127.0.0.1:4000 \
   --seed 42 \
   --steps 200
+
+# Bootstrap a baseline OpenAPI 3.1 spec from a local HAR 1.2 capture (strips Authorization/Cookie values)
+node packages/cli/dist/bin.js import-har traffic.har --out inferred.openapi.yaml --title "My API"
+
+# Run two-principal authorization (BOLA/IDOR) contract checks using disposable local test tokens
+node packages/cli/dist/bin.js run \
+  --spec packages/arena/specs/bola-tenant-api.yaml \
+  --target http://127.0.0.1:4000 \
+  --principal-a "Authorization: Bearer token-alice" \
+  --principal-b "Authorization: Bearer token-bob" \
+  --seed 42 \
+  --steps 100
 
 # Replay a saved deterministic artifact
 node packages/cli/dist/bin.js replay .faultline-out/state-leak-api-seed-42.faultline.json
@@ -149,6 +161,14 @@ const STEPS = [
 ```
 
 The exported file includes its own loopback-only guard, dynamic `BindingRef` resolver, and `Promise.all` concurrent request runner with zero Faultline package imports. See [ARCHITECTURE.md](./ARCHITECTURE.md) for algorithm details and module contracts.
+
+## Limitations
+
+- **OpenAPI spec quality:** Faultline's dependency graph and payload mutators are only as accurate as the input contract. If a backend lacks an OpenAPI 3.x spec, `faultline import-har` can bootstrap a baseline YAML file from local HAR 1.2 traffic captures, but inferred schemas omit unseen endpoints, enum values, validation bounds, and optional fields that never appeared in the recording.
+- **Not a full security scanner:** Faultline checks crashes (`http_5xx`), response contract violations (`schema_violation`), malformed JSON, custom invariants, and optional two-principal cross-tenant access leaks (`authz_violation` via `--principal-a` / `--principal-b`). It does not cover full RBAC role matrices (admin vs. editor vs. viewer), public/shared resource exceptions (which can trigger false positives under strict principal-B checks), CSRF, SSRF, or injection classes.
+- **Timing-sensitive concurrency:** Request sequences and payload mutations are deterministic via `xoshiro256**`, but race-condition bugs (like `race-ledger-api`) still depend on OS and event-loop scheduling jitter. `ddmin` compensates with per-candidate `raceRetries`, though a specific race may occasionally need more retries to reproduce reliably.
+- **Stateful replay reset:** During automated integration tests, `@faultline/arena` resets in-memory state between `ddmin` probes via an internal JS hook. When running `faultline replay` against an external local server without a reset hook, you may need to restart or reseed the target database manually.
+- **Test credentials in artifacts:** When `--principal-a` / `--principal-b` are used, the exact request headers are persisted into exported `.faultline.json` and `.repro.test.ts` files so replays work standalone. Only pass disposable local test credentials.
 
 ## License
 

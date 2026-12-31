@@ -55,6 +55,15 @@ ESLint enforces strict package discipline and forbids `Math.random()` across `pa
 3. **Confidence scoring:** Exact resource + `id` path bindings score highest (`0.95+`). `POST` producers receive a priority bonus (`+0.04`), `PUT` (`+0.02`), `GET` (`-0.08`), and `DELETE` (`-0.30`).
 4. **Topological sort and cycle breaking:** Runs Kahn's algorithm with deterministic tie-breaking (`POST -> PUT -> GET -> PATCH -> DELETE`, path length, endpoint key). Self-loops are recorded in `brokenCycles` immediately; multi-node cycles are broken deterministically on the lowest-confidence edge.
 
+### HAR-to-OpenAPI 3.1 Bootstrapping
+
+`importHarToOpenApi()` (`packages/graph/src/har-importer.ts`) converts HAR 1.2 traffic captures into baseline OpenAPI 3.1 YAML/JSON specs:
+
+- Filters static assets (`.js`, `.css`, images, fonts) by default.
+- Replaces dynamic path segments (UUIDs, integers, prefixed IDs like `ord_1`, opaque tokens) with `{id}` (or `{<resource>Id}` for nested paths) so `buildDependencyGraph()` infers producer-consumer links automatically.
+- Merges JSON schemas across multiple samples of the same `(method, pathTemplate)` (widening `integer` + `number` to `number`, retaining only universally observed keys in `required`).
+- Intentionally omits `Authorization`, `Cookie`, and `Set-Cookie` header values so captured credentials are never written to the generated spec.
+
 ## Stateful Execution Engine & Sandbox
 
 `@faultline/engine` enforces local-only execution and drives coverage-guided stateful mutation:
@@ -63,7 +72,8 @@ ESLint enforces strict package discipline and forbids `Math.random()` across `pa
 - **Variable Bindings:** When a consumer step uses a value produced by an earlier step, it stores a `BindingRef` (`{ kind: 'binding', stepIndex, source, path, fallback }`) rather than only baking in a literal string. This enables faithful replay and `ddmin` slicing even when the target server mints fresh IDs on each run.
 - **Payload Mutation:** Purely PRNG-driven strategies cover `happy`, `boundary-int`, `boundary-str`, `null-field`, `missing-field`, `deep-nest` (depth 9–12 valid JSON objects), `wrong-type`, and `concurrent-dup` (bounded duplicate requests sent via `Promise.all` with valid happy bodies).
 - **Coverage Feedback:** Each response is reduced to a canonical structural shape (keys sorted, leaf values replaced by type tags such as `int`, `num`, `string`, `boolean`, `null`) and hashed with 64-bit FNV-1a. New `(endpointKey, status, shapeHash)` signatures boost that endpoint's selection weight in `CorpusScheduler`.
-- **Failure Detection:** Detects `network_error` (including `AbortController` timeouts), `http_5xx`, malformed JSON responses claiming `application/json` (or JSON-shaped bodies), OpenAPI response contract violations (`schema_violation`), and optional domain `InvariantCheck` callbacks.
+- **Failure Detection:** Detects `network_error` (including `AbortController` timeouts), `http_5xx`, malformed JSON responses claiming `application/json` (or JSON-shaped bodies), OpenAPI response contract violations (`schema_violation`), cross-principal authorization leaks (`authz_violation` when `authPrincipals` is configured), and optional domain `InvariantCheck` callbacks.
+- **Multi-Principal Authorization Checks:** When `authPrincipals` (`principalA` and `principalB` header maps) is provided, normal steps run as Principal A to populate owned resources in `producerPool`. For path-parameterized endpoints that bind directly to a live resource created by Principal A, Faultline schedules cross-principal probes (`principal: 'B'`, tagged `cross-principal`). Any `2xx` response returned to Principal B on Principal A's resource is flagged as `authz_violation`, while `401`/`403`/`404` responses pass silently. Principal B responses are never added back into `producerPool`.
 
 ## Delta Debugging (`ddmin`) Minimizer
 
