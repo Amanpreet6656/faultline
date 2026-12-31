@@ -32,6 +32,11 @@ export interface ExecuteStepOptions {
   baseUrl: string;
 }
 
+export interface AuthPrincipalConfig {
+  principalA: Record<string, string>;
+  principalB: Record<string, string>;
+}
+
 export interface RunSessionOptions {
   seed: bigint | number | string;
   targetUrl: string;
@@ -40,6 +45,7 @@ export interface RunSessionOptions {
   timeoutMs?: number;
   stopOnFirstFailure?: boolean;
   invariants?: readonly InvariantCheck[];
+  authPrincipals?: AuthPrincipalConfig;
   onTelemetry?: (event: TelemetryEvent) => void;
 }
 
@@ -187,6 +193,7 @@ async function performSingleRequest(
       timestampMs,
       concurrentGroupId,
       concurrentIndex,
+      principal: step.principal,
     };
   } catch (err) {
     const durationMs = Number((performance.now() - started).toFixed(3));
@@ -208,6 +215,7 @@ async function performSingleRequest(
       error: message,
       concurrentGroupId,
       concurrentIndex,
+      principal: step.principal,
     };
   } finally {
     clearTimeout(timer);
@@ -277,6 +285,18 @@ export function evaluateExchanges(
         status: ex.status,
         message: `Server returned HTTP ${ex.status} on ${endpointKey}`,
         details: ex.responseBody,
+        stepIndex,
+        exchangeIndex,
+      };
+    }
+
+    if (ex.principal === 'B' && ex.status >= 200 && ex.status < 300) {
+      return {
+        kind: 'authz_violation',
+        endpointKey,
+        status: ex.status,
+        message: `Cross-principal access allowed on ${endpointKey}: Principal B received HTTP ${ex.status} on Principal A's resource`,
+        details: { principal: 'B', responseBody: ex.responseBody },
         stepIndex,
         exchangeIndex,
       };
@@ -437,9 +457,15 @@ export async function runStatefulSession(
     // Decide whether to trigger a bounded concurrent duplicate request on mutating endpoints.
     const isMutating = ep.method === 'POST' || ep.method === 'PUT' || ep.method === 'PATCH';
     const hasLiveBinding = bindings.some((b) => (producerPool.get(b.producerId)?.length ?? 0) > 0);
+    const wantsCrossPrincipal =
+      options.authPrincipals !== undefined &&
+      hasLiveBinding &&
+      ep.parameters.some((p) => p.in === 'path') &&
+      rng.nextBool(0.5);
     const useConcurrentDup =
-      isMutating && hasLiveBinding && rng.nextBool(0.18);
+      !wantsCrossPrincipal && isMutating && hasLiveBinding && rng.nextBool(0.18);
 
+    let boundFromPool = false;
     const pickBinding = (inLoc: 'path' | 'query' | 'body', name: string): BindingRef | undefined => {
       const matching = bindings.filter((b) => b.consumerIn === inLoc && b.consumerParam === name);
       if (matching.length === 0) return undefined;
@@ -452,6 +478,7 @@ export async function runStatefulSession(
           ? pool[Math.max(0, pool.length - 1 - rng.nextInt(0, Math.min(2, pool.length - 1)))]!
           : rng.pick(pool);
       const fallbackVal = getAtPath(chosen.responseBody, binding.producerField);
+      boundFromPool = true;
       return {
         kind: 'binding',
         stepIndex: chosen.stepIndex,
@@ -493,13 +520,28 @@ export async function runStatefulSession(
       tags.push('happy');
     }
 
+    const useCrossPrincipal = wantsCrossPrincipal && boundFromPool;
     if (useConcurrentDup) {
       tags.push('concurrent-dup');
+    }
+    if (useCrossPrincipal) {
+      tags.push('cross-principal');
     }
 
     const expectedStatuses = Object.keys(ep.responses)
       .map((s) => Number(s))
       .filter((n) => Number.isInteger(n) && n >= 200 && n < 500);
+
+    let principal: 'A' | 'B' | undefined;
+    let headers: Record<string, string> = {};
+    if (options.authPrincipals) {
+      principal = useCrossPrincipal ? 'B' : 'A';
+      headers = {
+        ...(principal === 'B'
+          ? options.authPrincipals.principalB
+          : options.authPrincipals.principalA),
+      };
+    }
 
     return {
       id: stepId,
@@ -509,11 +551,12 @@ export async function runStatefulSession(
       pathTemplate: ep.path,
       pathParams,
       query,
-      headers: {},
+      headers,
       body,
       expectedStatuses,
       concurrency: useConcurrentDup ? 2 : 1,
       mutationTags: Array.from(new Set(tags)),
+      principal,
     };
   };
 
@@ -551,7 +594,13 @@ export async function runStatefulSession(
       const signature = buildCoverageSignature(ep.key, ex.status, ex.responseBody);
       const isNewCoverage = scheduler.recordOutcome(ep.id, signature, ex.status);
 
-      if (ex.status >= 200 && ex.status < 300 && ex.responseBody && typeof ex.responseBody === 'object') {
+      if (
+        ex.principal !== 'B' &&
+        ex.status >= 200 &&
+        ex.status < 300 &&
+        ex.responseBody &&
+        typeof ex.responseBody === 'object'
+      ) {
         let pool = producerPool.get(ep.id);
         if (!pool) {
           pool = [];

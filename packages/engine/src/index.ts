@@ -22,6 +22,7 @@ export {
   evaluateExchanges,
   executeStep,
   runStatefulSession,
+  type AuthPrincipalConfig,
   type ExecuteStepOptions,
   type InvariantCheck,
   type RunSessionOptions,

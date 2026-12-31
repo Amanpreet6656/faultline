@@ -273,4 +273,68 @@ paths:
     expect(res.stats.errorCount).toBe(0);
     expect(res.failure).toBeUndefined();
   });
+
+  it('flags cross-principal 2xx responses as authz_violation and ignores 403 responses', () => {
+    const ep: EndpointSpec = {
+      id: 'get:/notes/{id}',
+      key: 'GET /notes/{id}',
+      method: 'GET',
+      path: '/notes/{id}',
+      tags: [],
+      parameters: [],
+      requestBodyRequired: false,
+      responses: { '200': { statusCode: '200' }, '403': { statusCode: '403' } },
+    };
+
+    const allowed = evaluateExchanges(
+      [
+        {
+          stepId: 2,
+          stepIndex: 1,
+          method: 'GET',
+          pathTemplate: '/notes/{id}',
+          url: 'http://127.0.0.1:4000/notes/note_1',
+          requestHeaders: { authorization: 'Bearer token-bob' },
+          status: 200,
+          responseHeaders: { 'content-type': 'application/json' },
+          responseBody: { id: 'note_1', ownerId: 'alice' },
+          rawBody: '{"id":"note_1","ownerId":"alice"}',
+          durationMs: 1,
+          timestampMs: Date.now(),
+          principal: 'B',
+        },
+      ],
+      [],
+      ep,
+      1,
+      1,
+    );
+    expect(allowed?.kind).toBe('authz_violation');
+    expect(allowed?.message).toMatch(/Principal B/);
+
+    const denied = evaluateExchanges(
+      [
+        {
+          stepId: 2,
+          stepIndex: 1,
+          method: 'GET',
+          pathTemplate: '/notes/{id}',
+          url: 'http://127.0.0.1:4000/notes/note_1',
+          requestHeaders: { authorization: 'Bearer token-bob' },
+          status: 403,
+          responseHeaders: { 'content-type': 'application/json' },
+          responseBody: { error: 'Forbidden' },
+          rawBody: '{"error":"Forbidden"}',
+          durationMs: 1,
+          timestampMs: Date.now(),
+          principal: 'B',
+        },
+      ],
+      [],
+      ep,
+      1,
+      1,
+    );
+    expect(denied).toBeUndefined();
+  });
 });
