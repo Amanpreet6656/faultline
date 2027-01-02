@@ -1,189 +1,189 @@
 {
-  "date": "2027-01-01",
+  "date": "2027-01-02",
   "nodeVersion": "v22.24.0",
   "seeds": [
-    "20270101",
-    "20270118",
-    "20270198"
+    "20270102",
+    "20270119",
+    "20270199"
   ],
   "summary": {
     "totalRuns": 9,
     "bugsDiscovered": 9,
-    "avgRequestsPerSec": 795.34,
+    "avgRequestsPerSec": 1237.25,
     "maxMinimizedSteps": 4,
-    "totalDdminProbes": 416
+    "totalDdminProbes": 656
   },
   "runs": [
     {
       "target": "state-leak-api",
-      "seed": "20270101",
-      "found": true,
-      "failureKind": "http_5xx",
-      "endpoint": "POST /orders/{id}/refund",
-      "stepsRun": 19,
-      "totalRequests": 19,
-      "uniqueSignatures": 10,
-      "requestsPerSec": 185.51,
-      "latencyMs": {
-        "p50": 2.22,
-        "p95": 49.23,
-        "p99": 49.23
-      },
-      "minimizedSteps": 4,
-      "minimizationMs": 136.82,
-      "probesExecuted": 23
-    },
-    {
-      "target": "state-leak-api",
-      "seed": "20270118",
-      "found": true,
-      "failureKind": "http_5xx",
-      "endpoint": "POST /orders/{id}/refund",
-      "stepsRun": 74,
-      "totalRequests": 83,
-      "uniqueSignatures": 11,
-      "requestsPerSec": 1004.77,
-      "latencyMs": {
-        "p50": 0.91,
-        "p95": 1.26,
-        "p99": 2.45
-      },
-      "minimizedSteps": 4,
-      "minimizationMs": 1329.9,
-      "probesExecuted": 109
-    },
-    {
-      "target": "state-leak-api",
-      "seed": "20270198",
+      "seed": "20270102",
       "found": true,
       "failureKind": "http_5xx",
       "endpoint": "POST /orders/{id}/refund",
       "stepsRun": 79,
-      "totalRequests": 89,
-      "uniqueSignatures": 10,
-      "requestsPerSec": 1355.73,
+      "totalRequests": 92,
+      "uniqueSignatures": 11,
+      "requestsPerSec": 628.39,
       "latencyMs": {
-        "p50": 0.65,
-        "p95": 0.97,
-        "p99": 3.58
+        "p50": 0.92,
+        "p95": 2.62,
+        "p99": 38.21
       },
       "minimizedSteps": 4,
-      "minimizationMs": 1438.91,
-      "probesExecuted": 138
+      "minimizationMs": 2088.65,
+      "probesExecuted": 261
+    },
+    {
+      "target": "state-leak-api",
+      "seed": "20270119",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "POST /orders/{id}/refund",
+      "stepsRun": 41,
+      "totalRequests": 45,
+      "uniqueSignatures": 11,
+      "requestsPerSec": 2247.28,
+      "latencyMs": {
+        "p50": 0.36,
+        "p95": 0.52,
+        "p99": 0.62
+      },
+      "minimizedSteps": 4,
+      "minimizationMs": 338.63,
+      "probesExecuted": 54
+    },
+    {
+      "target": "state-leak-api",
+      "seed": "20270199",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "POST /orders/{id}/refund",
+      "stepsRun": 20,
+      "totalRequests": 22,
+      "uniqueSignatures": 7,
+      "requestsPerSec": 1945.48,
+      "latencyMs": {
+        "p50": 0.42,
+        "p95": 0.6,
+        "p99": 2.1
+      },
+      "minimizedSteps": 4,
+      "minimizationMs": 203.84,
+      "probesExecuted": 63
     },
     {
       "target": "race-ledger-api",
-      "seed": "20270101",
+      "seed": "20270102",
       "found": true,
       "failureKind": "schema_violation",
       "endpoint": "POST /wallets/{id}/debit",
-      "stepsRun": 7,
-      "totalRequests": 9,
-      "uniqueSignatures": 5,
-      "requestsPerSec": 364.66,
+      "stepsRun": 56,
+      "totalRequests": 62,
+      "uniqueSignatures": 8,
+      "requestsPerSec": 526.85,
       "latencyMs": {
-        "p50": 1.34,
-        "p95": 16.37,
-        "p99": 16.37
+        "p50": 0.53,
+        "p95": 15.99,
+        "p99": 16.23
+      },
+      "minimizedSteps": 2,
+      "minimizationMs": 1393.39,
+      "probesExecuted": 75
+    },
+    {
+      "target": "race-ledger-api",
+      "seed": "20270119",
+      "found": true,
+      "failureKind": "schema_violation",
+      "endpoint": "POST /wallets/{id}/debit",
+      "stepsRun": 51,
+      "totalRequests": 55,
+      "uniqueSignatures": 7,
+      "requestsPerSec": 402.83,
+      "latencyMs": {
+        "p50": 0.47,
+        "p95": 15.73,
+        "p99": 15.91
+      },
+      "minimizedSteps": 2,
+      "minimizationMs": 1585.29,
+      "probesExecuted": 68
+    },
+    {
+      "target": "race-ledger-api",
+      "seed": "20270199",
+      "found": true,
+      "failureKind": "schema_violation",
+      "endpoint": "POST /wallets/{id}/debit",
+      "stepsRun": 56,
+      "totalRequests": 62,
+      "uniqueSignatures": 7,
+      "requestsPerSec": 442.29,
+      "latencyMs": {
+        "p50": 0.45,
+        "p95": 15.83,
+        "p99": 15.87
       },
       "minimizedSteps": 3,
-      "minimizationMs": 128.43,
-      "probesExecuted": 15
-    },
-    {
-      "target": "race-ledger-api",
-      "seed": "20270118",
-      "found": true,
-      "failureKind": "schema_violation",
-      "endpoint": "POST /wallets/{id}/debit",
-      "stepsRun": 7,
-      "totalRequests": 9,
-      "uniqueSignatures": 4,
-      "requestsPerSec": 380.08,
-      "latencyMs": {
-        "p50": 0.98,
-        "p95": 17.28,
-        "p99": 17.28
-      },
-      "minimizedSteps": 2,
-      "minimizationMs": 65.62,
-      "probesExecuted": 8
-    },
-    {
-      "target": "race-ledger-api",
-      "seed": "20270198",
-      "found": true,
-      "failureKind": "schema_violation",
-      "endpoint": "POST /wallets/{id}/debit",
-      "stepsRun": 28,
-      "totalRequests": 31,
-      "uniqueSignatures": 6,
-      "requestsPerSec": 354.92,
-      "latencyMs": {
-        "p50": 0.68,
-        "p95": 16.44,
-        "p99": 16.46
-      },
-      "minimizedSteps": 2,
-      "minimizationMs": 1308.15,
-      "probesExecuted": 104
+      "minimizationMs": 1977.15,
+      "probesExecuted": 85
     },
     {
       "target": "boundary-parser-api",
-      "seed": "20270101",
+      "seed": "20270102",
+      "found": true,
+      "failureKind": "http_5xx",
+      "endpoint": "POST /documents",
+      "stepsRun": 9,
+      "totalRequests": 9,
+      "uniqueSignatures": 4,
+      "requestsPerSec": 794.31,
+      "latencyMs": {
+        "p50": 0.69,
+        "p95": 4.66,
+        "p99": 4.66
+      },
+      "minimizedSteps": 1,
+      "minimizationMs": 15.61,
+      "probesExecuted": 7
+    },
+    {
+      "target": "boundary-parser-api",
+      "seed": "20270119",
       "found": true,
       "failureKind": "http_5xx",
       "endpoint": "PATCH /documents/{id}",
-      "stepsRun": 8,
-      "totalRequests": 8,
-      "uniqueSignatures": 5,
-      "requestsPerSec": 988.21,
+      "stepsRun": 19,
+      "totalRequests": 19,
+      "uniqueSignatures": 7,
+      "requestsPerSec": 1972.89,
       "latencyMs": {
-        "p50": 0.61,
-        "p95": 1.91,
-        "p99": 1.91
+        "p50": 0.4,
+        "p95": 0.54,
+        "p99": 0.54
       },
       "minimizedSteps": 2,
-      "minimizationMs": 17.9,
-      "probesExecuted": 12
+      "minimizationMs": 55.73,
+      "probesExecuted": 27
     },
     {
       "target": "boundary-parser-api",
-      "seed": "20270118",
+      "seed": "20270199",
       "found": true,
       "failureKind": "http_5xx",
-      "endpoint": "POST /documents",
-      "stepsRun": 1,
-      "totalRequests": 1,
-      "uniqueSignatures": 1,
-      "requestsPerSec": 1000,
+      "endpoint": "PATCH /documents/{id}",
+      "stepsRun": 10,
+      "totalRequests": 10,
+      "uniqueSignatures": 7,
+      "requestsPerSec": 2174.93,
       "latencyMs": {
-        "p50": 0.7,
-        "p95": 0.7,
-        "p99": 0.7
+        "p50": 0.33,
+        "p95": 0.46,
+        "p99": 0.46
       },
-      "minimizedSteps": 1,
-      "minimizationMs": 0.72,
-      "probesExecuted": 0
-    },
-    {
-      "target": "boundary-parser-api",
-      "seed": "20270198",
-      "found": true,
-      "failureKind": "http_5xx",
-      "endpoint": "POST /documents",
-      "stepsRun": 11,
-      "totalRequests": 11,
-      "uniqueSignatures": 5,
-      "requestsPerSec": 1524.17,
-      "latencyMs": {
-        "p50": 0.57,
-        "p95": 0.63,
-        "p99": 0.63
-      },
-      "minimizedSteps": 1,
-      "minimizationMs": 12.69,
-      "probesExecuted": 7
+      "minimizedSteps": 2,
+      "minimizationMs": 21.57,
+      "probesExecuted": 16
     }
   ]
 }
